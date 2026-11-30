@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
 # One-time VM setup + self-test for the BakerH runs of BEA-GS on Gaussian Wrapping (run_all.sh calls it first;
 # also runnable alone). Needs PyPI and GitHub; never Hugging Face:
-#   0. the working tree: nothing of the BEA-GS pipeline is committed on branch beags yet (gaussian_wrapping/{beags,
-#      hollow,robust,seg}/, beags_*.py, seed2gs.py, hollow_metrics.py, export_3dgs_ply.py, the modified train.py /
-#      arguments / dataset_readers.py, requirements_beags.txt, scripts/bakerh/, the ours_beags rasterizer): commit
-#      and push it, or rsync the whole working tree to the VM; a plain clone of the branch has none of it
+#   0. the working tree: the whole BEA-GS pipeline (gaussian_wrapping/{beags,hollow,robust,seg}/, beags_*.py,
+#      seed2gs.py, hollow_metrics.py, export_3dgs_ply.py, the modified train.py / arguments / dataset_readers.py,
+#      requirements_beags.txt, scripts/bakerh/, the ours_beags rasterizer) is committed on branch beags, so
+#      `git clone -b beags` + `git pull` is enough; rsync only changes that are not pushed yet
 #   1. repo venv ($ROOT/.venv, Python 3.9, torch 2.3.1+cu121) + CUDA, torch sees the GPU
 #   2. GW's PyPI requirements (requirements.txt without its local file:// lines) + requirements_beags.txt (pytest)
 #   3. the CUDA extensions from submodules/: rasterizers (base, ms, ours, ours_beags = BEA-GS labels, sof),
-#      simple-knn, fused-ssim; import test of all of them; 3b the BEA-GS rasterizer GPU tests;
+#      simple-knn, fused-ssim, warp-patch-ncc (Geometry-Grounded-Gaussian-Splatting, multiview regulariser) and
+#      nvdiffrast; import test of all of them. The last two are git submodules, fetched here if the clone lacks
+#      them, and train.py imports both at module level, so a failure here means no scene can train;
+#      3b the BEA-GS rasterizer GPU tests;
 #      3c (check) every gaussian_wrapping/tests file on the GPU
 #   4. LPIPS weights for the training report and metrics.py (gaussian_wrapping/lpipsPyTorch/weights; symlinks into a
 #      Leonardo checkout that dangle here are replaced)
-#   5. (check) git submodules the mesh steps need (TNTUniScanEvals, nvdiffrast) + tetra_triangulation (cmake, CGAL,
-#      GMP: `sudo apt install libcgal-dev libgmp-dev cmake` if the build fails); only the mesh phase needs it
+#   5. (check) what the mesh steps alone need: TNTUniScanEvals (submodule), tetra_triangulation (cmake, CGAL,
+#      GMP: `sudo apt install libcgal-dev libgmp-dev cmake` if the build fails), torch-geometric + torch-cluster
 #   6. per scene: dataset, SAM3 masks, existing models
 #   7. (check) gsplat 1.5.3 in GS_RENDER_PY (default the repo venv; SETUP_GSPLAT=0 skips the install): the export's
 #      gsplat-vs-native check and ArtiFixer-GS's PLY renders; one small CUDA render (JIT-builds its kernels)
@@ -65,7 +68,8 @@ tree_check() {  # the untracked / modified files of branch beags: a clone of the
   grep -q hollow gaussian_wrapping/train.py || miss+=("the modified gaussian_wrapping/train.py (hollowing, appearance)")
   [ ${#miss[@]} -eq 0 ] && { echo "ok"; return 0; }
   printf 'missing: %s\n' "${miss[@]}"
-  echo "the BEA-GS code is not committed on branch beags: commit + push it, or rsync the whole working tree to the VM"
+  echo "this checkout is behind: git fetch && git checkout beags && git pull (all of the above is committed on"
+  echo "origin/beags since 2026-11-30); rsync the working tree only for changes that are not pushed yet"
   return 1
 }
 
@@ -98,21 +102,48 @@ requirements() {
   uvpip -r "$LOG_ROOT/setup/requirements_pypi.txt" -r requirements_beags.txt
 }
 
+ext_src() {  # ext_src DIR: make sure the extension's source dir is there (fetching its git submodule if needed)
+  local dir=$1 sub
+  [ -n "$(ls -A "$dir" 2>/dev/null)" ] && return 0
+  case $dir in
+    submodules/nvdiffrast) sub=submodules/nvdiffrast ;;                                 # train.py: scene/mesh.py
+    submodules/Geometry-Grounded-Gaussian-Splatting/*)                                  # warp-patch-ncc lives inside
+      sub=submodules/Geometry-Grounded-Gaussian-Splatting ;;
+    *) echo "no $dir (not a git submodule: rsync the whole working tree, step 0)"; return 1 ;;
+  esac
+  echo "git submodule update --init $sub"
+  git submodule update --init "$sub" || return 1
+  [ -n "$(ls -A "$dir" 2>/dev/null)" ] || { echo "$dir is still empty after fetching $sub"; return 1; }
+}
+
 extensions() {
+  # Every CUDA/C++ extension train.py and the BEA-GS scripts import at module level. warp_patch_ncc
+  # (regularization/multiview_gggs.py) and nvdiffrast (scene/mesh.py, via the mesh-in-the-loop regulariser) are
+  # imported by train.py itself, so they belong here and not in the mesh step: without them no scene trains.
+  # requirements.txt lists both as local file:// paths of a Leonardo checkout, so the PyPI step (2) never sees them.
   activate || return 1
   local test='
 import torch
 import diff_gaussian_rasterization, diff_gaussian_rasterization_ms, diff_gaussian_rasterization_ours  # noqa: F401
-import diff_gaussian_rasterization_sof, simple_knn, fused_ssim  # noqa: F401
+import diff_gaussian_rasterization_sof, simple_knn, fused_ssim, warp_patch_ncc  # noqa: F401
+import nvdiffrast.torch  # noqa: F401
 import diff_gaussian_rasterization_ours_beags as b
-print("rasterizers, simple_knn, fused_ssim: ok;", b.__file__)'
+print("rasterizers, simple_knn, fused_ssim, warp_patch_ncc, nvdiffrast: ok;", b.__file__)'
   "$PY" -c "$test" 2>/dev/null && return 0
-  local s
-  for s in diff-gaussian-rasterization_ms diff-gaussian-rasterization diff-gaussian-rasterization_ours \
-           diff-gaussian-rasterization_ours_beags diff-gaussian-rasterization_sof simple-knn fused-ssim; do
-    [ -d "submodules/$s" ] || { echo "no submodules/$s (diff-gaussian-rasterization_ours_beags is not in git yet: rsync the whole working tree, step 0)"; return 1; }
-    echo "building submodules/$s"
-    NVCC_PREPEND_FLAGS="${NVCC_PREPEND_FLAGS:-} -include cstdint" uvpip --no-build-isolation "submodules/$s" || return 1
+  local pair mod dir
+  for pair in diff_gaussian_rasterization_ms:submodules/diff-gaussian-rasterization_ms \
+              diff_gaussian_rasterization:submodules/diff-gaussian-rasterization \
+              diff_gaussian_rasterization_ours:submodules/diff-gaussian-rasterization_ours \
+              diff_gaussian_rasterization_ours_beags:submodules/diff-gaussian-rasterization_ours_beags \
+              diff_gaussian_rasterization_sof:submodules/diff-gaussian-rasterization_sof \
+              simple_knn:submodules/simple-knn fused_ssim:submodules/fused-ssim \
+              warp_patch_ncc:submodules/Geometry-Grounded-Gaussian-Splatting/submodules/warp-patch-ncc \
+              nvdiffrast.torch:submodules/nvdiffrast; do
+    mod=${pair%%:*}; dir=${pair#*:}
+    "$PY" -c "import $mod" 2>/dev/null && continue
+    ext_src "$dir" || return 1
+    echo "building $dir"
+    NVCC_PREPEND_FLAGS="${NVCC_PREPEND_FLAGS:-} -include cstdint" uvpip --no-build-isolation "$dir" || return 1
   done
   "$PY" -c "$test"
 }
@@ -140,14 +171,19 @@ lpips_weights() {  # training_report + metrics.py (LPIPS vgg) load them from lpi
   ls -laL "$w/v0.1/vgg.pth" "$w/vgg16-397923af.pth"
 }
 
-mesh_deps() {
+mesh_deps() {  # only the mesh phase (pivot_based / multilabel mesh extraction); nvdiffrast is in step 3
   activate || return 1
-  git submodule update --init gaussian_wrapping/eval/TNTUniScanEvals submodules/nvdiffrast || return 1
-  "$PY" -c 'import nvdiffrast.torch' 2>/dev/null || uvpip --no-build-isolation submodules/nvdiffrast || return 1
+  git submodule update --init gaussian_wrapping/eval/TNTUniScanEvals || return 1
+  # multilabel_mesh_extraction.py -> utils/primal_adaptive_meshing_utils.py: torch_geometric.nn.knn needs
+  # torch-cluster, and both come from the PyG wheel index (requirements.txt pins them, step 2 filters them out).
+  "$PY" -c 'import torch_geometric, torch_cluster' 2>/dev/null || \
+    uvpip "torch-geometric==2.6.1" "torch-cluster==1.6.3+pt23cu121" \
+      -f https://data.pyg.org/whl/torch-2.3.0+cu121.html || return 1
   if ! "$PY" -c 'import tetranerf.utils.extension' 2>/dev/null; then
     (cd submodules/tetra_triangulation && cmake . -DCMAKE_POLICY_VERSION_MINIMUM=3.5 && make && uvpip -e .) || return 1
   fi
-  "$PY" -c 'import nvdiffrast.torch, tetranerf.utils.extension; print("nvdiffrast, tetra_triangulation: ok")'
+  "$PY" -c 'import tetranerf.utils.extension, torch_geometric.nn, torch_cluster  # noqa: F401
+print("tetra_triangulation, torch_geometric, torch_cluster: ok")'
 }
 
 gsplat_venv() {  # GS_RENDER_PY: gsplat for export_3dgs_ply.py --check and ArtiFixer-GS's PLY renders
@@ -238,13 +274,14 @@ scenes() {
   done
 }
 
-step "0 working tree (uncommitted BEA-GS code present)" tree_check
+step "0 working tree (the BEA-GS pipeline is present)" tree_check
 step "1 venv + GPU" venv_gpu
 step "2 PyPI requirements + pytest" requirements
-step "3 CUDA extensions (rasterizers with BEA-GS labels, simple-knn, fused-ssim)" extensions
+step "3 CUDA extensions (rasterizers with BEA-GS labels, simple-knn, fused-ssim, warp-patch-ncc, nvdiffrast)" \
+     extensions
 step "3b BEA-GS rasterizer GPU tests" labels_test
 step "4 LPIPS weights" lpips_weights
-check_step "5 mesh dependencies (TNTUniScanEvals, nvdiffrast, tetra_triangulation)" "the mesh phase" mesh_deps
+check_step "5 mesh dependencies (TNTUniScanEvals, tetra_triangulation, torch-geometric)" "the mesh phase" mesh_deps
 check_step "3c all unit tests on the GPU" "nothing (a report: send it back)" all_tests
 echo; echo "==================== 6 scenes ===================="
 scenes

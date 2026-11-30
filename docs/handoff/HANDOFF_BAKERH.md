@@ -25,14 +25,23 @@ The mesh and ArtiFixer are **not** part of this run (opt-in with `FULL=1`, secti
 - Commit or push only when asked.
 
 ## 3. Get the code onto the VM
-Nothing of the BEA-GS pipeline is committed yet (`HANDOFF.md` section 9), so a `git clone` has none of it. Rsync the
-whole working tree from Leonardo, submodules included:
+The whole BEA-GS pipeline is committed on branch `beags`, so git is enough:
+```bash
+git clone -b beags <repo-url> /workspace/amazzucchelli/fbk-3dworld/BEA-GS_GWrap   # or: git fetch && git pull
+```
+No `git submodule update` by hand: `setup.sh` fetches the three submodules it needs itself (`submodules/nvdiffrast`
+and `submodules/Geometry-Grounded-Gaussian-Splatting` in step 3, `gaussian_wrapping/eval/TNTUniScanEvals` in step 5;
+the GGGS clone is about 66 MB and holds `warp-patch-ncc`). `setup.sh` step 0 checks that the tree is complete and
+stops if it is not; rsync the working tree only for changes that are not pushed yet:
 ```bash
 rsync -a --exclude output/ --exclude logs/ --exclude '__pycache__/' --exclude .venv/ \
     <leonardo>:/leonardo_work/IscrC_EditGS/repos/CVPR2027/InpaintingPaper/BEA-GS_GWrap/ \
     /workspace/amazzucchelli/fbk-3dworld/BEA-GS_GWrap/
 ```
-`setup.sh` step 0 checks that the tree is complete and stops if it is not.
+
+The venv is built from `requirements.txt` **only through `setup.sh`**, never with `pip install -r` directly: eight of
+its lines are `file:///leonardo_work/...` paths of a Leonardo checkout and the PyG pins need the PyG wheel index.
+`setup.sh` strips those lines and builds what they stand for from `submodules/` instead.
 
 What the scripts expect on the VM (all overridable in `scripts/bakerh/common.sh`):
 | what | default |
