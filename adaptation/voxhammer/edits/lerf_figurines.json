@@ -1,0 +1,18 @@
+{
+  "_doc": "lerf_figurines (LeRF figurines, label 1, green apple plush toy that already has a stem and a leaf) edits for adaptation/kitchen_edit.sbatch. Same fields as edits/kitchen.json. Bite carved into the right flank as seen from the conditioning camera (az -45, el 15; camera at +x,-y in N, image right = +x+y). The leaf is on the other side (-x,-y), so it stays outside the box. Shape edit (removes material), with a margin template so the bite stays inside the box.",
+  "default": "bite",
+  "source_text": "a green apple plush toy with a brown stem and a dark green leaf",
+  "presets": {
+    "bite": {
+      "box": "adaptation/boxes/lerf_figurines_bite.json",
+      "prompt": "the same green plush apple with one large round bite taken out of its right side, the bite showing creamy yellow apple flesh with a curved bite-mark edge",
+      "clip_text": "a green apple plush toy with a large bite taken out of its side, showing yellow flesh",
+      "mask2d": "box",
+      "mask2d_dilate": 8,
+      "take_new_outside": false,
+      "new_dilate": 1,
+      "seed": 0,
+      "qwen_template": "Fill the flat grey area with {prompt}, matching the style, lighting, materials and viewpoint of the rest of the image. Make the bite clearly smaller than the grey area: keep it well inside the grey area, with intact green apple skin between the bite and the top, bottom and left edges of the grey area, do not make the apple bigger, and paint the rest of the grey area outside the apple as plain white background. Keep everything outside the grey area exactly unchanged."
+    }
+  }
+}

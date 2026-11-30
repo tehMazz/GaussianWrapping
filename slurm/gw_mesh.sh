@@ -26,11 +26,14 @@ set -euo pipefail
 M=$1; IT=$2; shift 2
 source slurm/common.sh
 OUT=${MESH_OUT:-$(dirname "$M")/mesh}
+# --camera_zfar: cfg_args stores the training default 100; SPIn-NeRF objects sit 100-250 units away, and the PAM point
+# sampler drops faces beyond zfar (spinnerf_7 label_1 = near-face fragment, spinnerf_9 label_1 empty).
+ZFAR=${ZFAR:-10000}
 SAVE_TETS=${SAVE_TETS:-1}                              # 1: --save_tets (labelled Delaunay, a few 100 MB)
 TETS_ARGS=""; [ "$SAVE_TETS" = 1 ] && TETS_ARGS="--save_tets"
 set -x
 # shellcheck disable=SC2086
-[ -f "$M/mesh_ours_2pivots.ply" ] || $PY gaussian_wrapping/pivot_based_mesh_extraction.py -m "$M" --iteration "$IT" $GW_EXTRACT_ARGS
+[ -f "$M/mesh_ours_2pivots.ply" ] || $PY gaussian_wrapping/pivot_based_mesh_extraction.py -m "$M" --iteration "$IT" $GW_EXTRACT_ARGS --camera_zfar "$ZFAR"
 # shellcheck disable=SC2086
 $PY gaussian_wrapping/multilabel_mesh_extraction.py -m "$M" --iteration "$IT" --input_mesh "$M/mesh_ours_2pivots.ply" \
-    --out_dir "$OUT" $TETS_ARGS "$@"
+    --out_dir "$OUT" $TETS_ARGS --camera_zfar "$ZFAR" "$@"

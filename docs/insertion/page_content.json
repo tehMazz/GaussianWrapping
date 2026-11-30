@@ -1,0 +1,179 @@
+{
+ "title": "3DGS Object Insertion",
+ "updated": "2026-11-30 02:30 CET (v7 + pair D: the whole pipeline run hands-off on a new scene)",
+ "status": [
+  "<b>Placement</b> is automatic and works on all 3 pairs: zero collisions, upright, real-world size from MoGe-2 metric depth, contact snapped to the support plane. It correctly refused one pair (a 1 m box into the bonsai room: no visible free floor).",
+  "<b>Best harmonization: fit ONE 3D light to the generator's edits</b> (QL / QL-P / VF). The shadow is ray-marched through the object's own opacity, so it has the object's shape and is identical in every view. Fitting pixels instead (QF) gives a shapeless averaged shadow.",
+  "<b>New since 23:00</b>: objects now keep their view-dependent colour (exact SH rotation; the old SH0 version differed by ~30 dB from the true look). All arms re-run as v7. A VLM judge (Qwen2.5-VL-7B, already on disk inside Qwen-Image-Edit) scores realism: every harmonized arm except QF beats the naive paste on the plaza and the teatime table; in the kitchen the scores are flat.",
+  "<b>Pair D, no tuning</b>: one command chain (<code>slurm/steps/ins_pipe1.sh</code> + <code>ins_pipe2.sh</code>) took a new scene end to end: metric scale, placement, PB, Qwen, light fits, renders, judge. Carton box onto the wooden deck of <code>usid_cone</code>, next to the real cone.",
+  "<b>Main open problem: the light direction.</b> Qwen invents a different sun in every view; two independent sets of Qwen views give lights 30-40 deg apart, and VF lands on the opposite azimuth. The scene evidence (light probes, the real carton's shadow) says all 3 captures are diffusely lit, so a soft contact shadow (QL-P) is physically the safer answer.",
+  "Every short code is in GLOSSARY.md section 11; full notes in HANDOFF_INSERTION.md section 10."
+ ],
+ "sections": [
+  {
+   "id": "recap",
+   "h": "Final recap and recommendation",
+   "p": [
+    "<div class='tw'><table><tr><th>Arm</th><th>What it does</th><th>Verdict</th></tr><tr><td>naive paste</td><td>placed object, SH0, no harmonization</td><td>baseline: object floats (no contact shadow), source lighting</td></tr><tr><td>PB</td><td>light probes rendered from both 3DGS scenes at the spot; irradiance-ratio relight; probe-weighted ambient-occlusion shadow</td><td>training-free and consistent; relight plausible (bulldozer x2.4 brighter on the bright plaza); shadow faint, too wide on the teatime table</td></tr><tr><td>QF</td><td>Qwen per view, fit pixels (low-dim colour model)</td><td>clean but the shadow is a shapeless average of inconsistent per-view shadows</td></tr><tr><td>QL</td><td>Qwen per view, fit one 3D sun + AO + smooth object gain</td><td><b>strongest, consistent cast shadows</b>, but the sun is whatever Qwen invented (long hard shadows on an overcast plaza)</td></tr><tr><td>QL-P</td><td>QL with the sun direction taken from the target light probe</td><td><b>most plausible on these diffusely lit scenes</b>: the edits then only support a soft contact shadow</td></tr><tr><td>PB+QL</td><td>QL on top of PB</td><td>between PB and QL</td></tr><tr><td>VF</td><td>one Qwen key, VACE 1.3B over an 81-frame closed orbit, same 3D-light fit</td><td>compact consistent shadow, object stays crisp and vivid; VACE alone (no fit) is unusable</td></tr><tr><td>PB-S</td><td>light measured on the real shadow of an object already in the scene</td><td>plaza: no measurable shadow (diffuse light); kitchen: borderline fit (15 % explained), over-dark</td></tr></table></div>",
+    "<b>VLM realism scores (v7, advisory, 0-9, mean over 6 views):</b><div class='tw'><table><tr><th>arm</th><th>A kitchen</th><th>B plaza</th><th>C teatime</th></tr><tr><td>naive paste</td><td>5.92</td><td>4.17</td><td>5.43</td></tr><tr><td>PB</td><td>5.87</td><td>4.76 <b>(top)</b></td><td>5.76 <b>(top)</b></td></tr><tr><td>QF</td><td>5.69</td><td>3.81</td><td>5.53</td></tr><tr><td>QL</td><td>5.92 <b>(top)</b></td><td>4.41</td><td>5.62</td></tr><tr><td>QL-P</td><td>5.82</td><td>4.54</td><td>5.57</td></tr><tr><td>PB+QL</td><td>5.84</td><td>4.57</td><td>5.45</td></tr><tr><td>VF</td><td>5.88</td><td>4.49</td><td>5.58</td></tr></table></div>Margins are small (0.1-0.6) and the judge cannot see multi-view consistency, so it does not overrule the visual verdict above.",
+    "<b>Recommendation.</b> Placement: carry forward <code>place.py</code> (flat-Gaussian gravity and planes, free-space grid, collision test, visibility and framing score, MoGe-2 metric scale), with the Qwen 'add the object' proposal (VP) as a soft semantic prior. Harmonization: carry forward the <b>3D light model fitted to edits</b> (QL code path), with the light direction anchored to scene evidence (QL-P when the scene is diffuse; a measured sun when PB-S finds a real directional shadow) and generator edits used only for strengths and the object's tone. Use VF's single-key video targets when object texture fidelity matters.",
+    "<b>What it still lacks.</b> (1) A trustworthy light estimate: captures miss the sky/ceiling, probes are LDR, and existing shadows are weak or confounded by texture. (2) Object relighting is a low-order gain (no speculars, no self-shadowing change). (3) Shadows only fall on the support-plane band (not on nearby objects or walls). (4) Placement has no VLM judge of the final pick and no physics settle for non-flat bottoms or soft supports. (5) Scale relies on MoGe metric depth (5-14 % spread between photos)."
+   ]
+  },
+  {
+   "id": "finalA",
+   "h": "Pair A: sunflower vase onto the kitchen table",
+   "p": [
+    "Crops around the object, 6 training views, every column titled. Full frames and orbit below."
+   ],
+   "figs": [
+    {
+     "src": "output/editing/insertion/mip360_kitchen/sunflower/renders_final7/grid_crop.jpg",
+     "cap": "Pair A crops: target | naive | PB | QF | QL | QL-P | PB+QL | VF."
+    }
+   ],
+   "vids": [
+    {
+     "src": "output/editing/insertion/mip360_kitchen/sunflower/renders_final7/orbit_5col.mp4",
+     "cap": "Pair A, 80-frame orbit: naive | PB | QL | QL-P | VF."
+    }
+   ]
+  },
+  {
+   "id": "finalB",
+   "h": "Pair B: LEGO bulldozer onto the outdoor plaza",
+   "p": [
+    "Indoor object into outdoor light. The real carton next to it casts almost no shadow: the plaza is diffusely lit."
+   ],
+   "figs": [
+    {
+     "src": "output/editing/insertion/usid_carton/bulldozer/renders_final7/grid_crop.jpg",
+     "cap": "Pair B crops: target | naive | PB | QF | QL | QL-P | PB+QL | VF."
+    }
+   ],
+   "vids": [
+    {
+     "src": "output/editing/insertion/usid_carton/bulldozer/renders_final7/orbit_5col.mp4",
+     "cap": "Pair B close orbit (object fills ~40 % of the height): naive | PB | QL | QL-P | VF. QL and VF shadows rotate correctly with the camera."
+    }
+   ]
+  },
+  {
+   "id": "finalC",
+   "h": "Pair C: sunflower vase onto the teatime table (LERF)",
+   "p": [
+    "Cluttered table: placement needed a 5 % margin (default 15 %) to find a free spot. <span class='warn'>PB limitation</span>: the probe sees a large bright window, so the vase dims a wide area of the table and the lit side in front of it reads as a light patch (also in PB+QL). QL-P does not show it."
+   ],
+   "figs": [
+    {
+     "src": "output/editing/insertion/lerf_teatime/sunflower/renders_final7/grid_crop.jpg",
+     "cap": "Pair C crops: target | naive | PB | QF | QL | QL-P | PB+QL | VF."
+    },
+    {
+     "src": "output/editing/insertion/lerf_teatime/sunflower/vf/vace3_sheet.jpg",
+     "cap": "Pair C VACE: masks exclude the occluding teddy bear; VACE keeps the vase vivid but does not carry the key's cast shadow."
+    }
+   ],
+   "vids": [
+    {
+     "src": "output/editing/insertion/lerf_teatime/sunflower/renders_final7/orbit_5col.mp4",
+     "cap": "Pair C orbit: naive | PB | QL | QL-P | VF."
+    }
+   ]
+  },
+  {
+   "id": "finalD",
+   "h": "Pair D: carton box onto the usid_cone deck (pipeline, no tuning)",
+   "p": [
+    "Scale 0.62 m/unit measured on the fly; 2 distinct collision-free spots; zero collisions; VLM realism: PB+QL 4.68 > QL-P 4.63 > QL 4.57 > PB 4.54 > naive 4.40. The real cone casts almost no shadow (diffuse light), so QL's crisp shadow is probably stronger than reality; QL-P's soft contact shadow is the safer answer, as on the plaza."
+   ],
+   "figs": [
+    {
+     "src": "output/editing/insertion/usid_cone/carton/renders_final/grid_crop.jpg",
+     "cap": "Pair D crops: target | naive | PB | QL | QL-P | PB+QL."
+    }
+   ],
+   "vids": [
+    {
+     "src": "output/editing/insertion/usid_cone/carton/renders_final/orbit_5col.mp4",
+     "cap": "Pair D orbit: naive | PB | QL | QL-P | PB+QL."
+    }
+   ]
+  },
+  {
+   "id": "light",
+   "h": "Where the light comes from (the open problem)",
+   "p": [
+    "<div class='tw'><table><tr><th>pair</th><th>QL (from Qwen edits)</th><th>VF (from VACE frames)</th><th>probe dominant direction</th><th>PB-S (real shadow)</th></tr><tr><td>B plaza</td><td>el 17-26, az 203-205, k_sun 0.71-0.73; on 6 OTHER Qwen-edited views: el 59, az 172</td><td>el 59, az 16, k_sun 0.64</td><td>points down (sunlit pavement > unseen sky), directionality 0.17</td><td>not measurable (3 % explained)</td></tr><tr><td>A kitchen</td><td>el 74, az 232, k_sun 0.62</td><td>el 85, az 157, k_sun 0.64</td><td>el 22, az 159, directionality 0.13</td><td>el 42, az 124 (15 % explained)</td></tr><tr><td>C teatime</td><td>el 11, az 145, k_sun 0.09, k_amb 0.22 (mostly ambient)</td><td>el 11, az 291, k_sun 0.14</td><td>el 37, az 194, directionality 0.16</td><td>not run (several objects)</td></tr></table></div>",
+    "Angles in degrees in the support-plane frame. Directionality = |first-order SH| / constant term of the probe luminance: all three are low, so the captured light is nearly uniform.",
+    "<b>Convergence test</b>: QL refitted on 6 different Qwen-edited views of pair B lands 30 deg away in azimuth and 35-40 deg higher. The edit-derived light is only loosely constrained (azimuth roughly, elevation and strength not), so it should not be trusted without scene evidence.",
+    "<b>Joint fit</b> on all 12 Qwen edits of pair B (6 training views + 6 orbit frames): elevation 60, azimuth 171, i.e. the orbit set's answer. The close orbit views have a much larger edit region (57 % vs 2-7 % of the image) and dominate. More edits do not settle the light."
+   ],
+   "figs": [
+    {
+     "src": "output/editing/insertion/usid_carton/bulldozer/qf/qwen_sheet.jpg",
+     "cap": "Why the generators disagree: Qwen's per-view edits of pair B. Each row invents a different sun direction."
+    }
+   ]
+  },
+  {
+   "id": "placement",
+   "h": "Placement (automatic)",
+   "p": [
+    "Gravity = dominant normal of flat Gaussians (the camera-mean up was 2-29 deg off). Support planes by 1-point RANSAC on flat Gaussians (the USID meshes have large spurious surfaces under the ground, so the mesh is not used). Free/support grid, collision test of the footprint at 8 yaws, score = unoccluded and framed visibility in the training cameras x focus prior x clearance. Size: MoGe-2 metric depth vs GW depth on 6 photos per scene (m per unit: kitchen 0.28, plaza 0.96, sunflower scene 0.44, teatime 0.20, bonsai 0.16).",
+    "<b>VLM check of the pick</b>: <code>place.py --rank k</code> gives the k-th best distinct collision-free spot (>= 2 footprint radii apart); each spot's naive composite is rendered from its own views and the VLM rates 'natural place for a ...'. Kitchen: the geometric best (r0) is also the VLM's best (5.86 vs 5.66, 5.58). Plaza: the VLM slightly prefers r1 (3.34 vs 3.01); all plaza scores are low (a toy on an empty plaza)."
+   ],
+   "figs": [
+    {
+     "src": "output/editing/insertion/mip360_kitchen/sunflower/renders_base/grid.jpg",
+     "cap": "Pair A full frames: target scene | naive paste."
+    },
+    {
+     "src": "output/editing/insertion/mip360_kitchen/sunflower/vp/proposal.jpg",
+     "cap": "VP: Qwen 'add a vase of sunflowers' on 3 views; the added blob is lifted to the table plane. Plausible spots, but a different one per view, so it is used as a soft prior."
+    },
+    {
+     "src": "output/editing/insertion/usid_carton/bulldozer/spots/spots_sheet.jpg",
+     "cap": "Pair B, 4 distinct collision-free spots (rows), 3 views each; row label = geometric score and VLM 'natural place' score."
+    },
+    {
+     "src": "output/editing/insertion/_sh_test/usid_carton/sh_test_bulldozer.jpg",
+     "cap": "SH rotation test: source object from a source camera | moved object with SH rotated (82-103 dB, identical) | moved object with SH0 only (29-37 dB)."
+    }
+   ]
+  },
+  {
+   "id": "vace",
+   "h": "VF: what VACE contributes",
+   "p": [
+    "VACE 1.3B, 81 frames on a closed orbit, frames 0 and 80 kept as the colour-matched Qwen key, edit mask = object + shadow band (occlusion-aware), hole 'mixed' (object pixels keep RGB, band grey). It propagates a shadow but redraws the ground with a light ring; the 3D-light fit can only darken, so it keeps the shadow and ignores the ring."
+   ],
+   "figs": [
+    {
+     "src": "output/editing/insertion/usid_carton/bulldozer/vf/vace3_sheet.jpg",
+     "cap": "Pair B: VACE input | mask | VACE output at frames 0, 16, 32, 48, 64."
+    }
+   ],
+   "vids": [
+    {
+     "src": "output/editing/insertion/usid_carton/bulldozer/ql/fit4/fit_replay.mp4",
+     "cap": "Fit replay (QL, pair B): 10 views re-rendered every 75 iterations during the fit."
+    }
+   ]
+  },
+  {
+   "id": "fails",
+   "h": "What failed on the way (fixed or reported)",
+   "p": [
+    "<ul><li>QF with a free per-Gaussian colour fit: rainbow speckles (one view passed the gate). Fixed by the low-dim colour model.</li><li>Qwen re-tones the whole image (16-19 dB outside the edit region): colour-match each edit to the render outside the region, gate on blurred PSNR.</li><li>Object blurred and faded in the fit: geometry pushed to the trust bounds. Fixed with 10x lower geometry learning rates (geometry stays trainable).</li><li>NaNs: the bulldozer asset has 1,234 Gaussians with +inf opacity logits. Clipped to +-15.</li><li>Light probes lost the floor (the rasterizer culls Gaussians closer than 0.2 units): scale the scene x10 around the probe.</li><li>VACE with an RGB hole draws no shadow; masks that ignore occlusion make it redraw the bulldozer in front of the vase.</li><li>PB-S v1 assumed a uniform ground albedo, which breaks on paving and placemats.</li></ul>"
+   ]
+  },
+  {
+   "id": "sota",
+   "h": "SoTA basis",
+   "p": [
+    "42 verified works in <code>docs/insertion/sota_note.md</code>. Borrowed: DOT3D and D3DR (2D harmonizer, then 3D fit; shadow as darkening of scene Gaussians), ComGS (light probe at the insertion point), TranSplat (irradiance-ratio relight), TRACE and MVInpainter (video propagation), FirePlace, Holodeck and PlaceIt3D (support grid, yaw bins), Add-it and InseRF (generator proposal lifted to 3D)."
+   ]
+  }
+ ]
+}

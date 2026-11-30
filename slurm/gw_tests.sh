@@ -11,7 +11,7 @@
 #SBATCH --mem=64G
 #SBATCH --output=logs/%x_%j.out
 # Every pytest file on a GPU (the CUDA tests skip on the login node), without slurm/gw_smoke.sh's fern pipeline
-# (which starts with rm -rf output/smoke/fern):
+# (which starts with rm -rf output/smoke_tests/gw/fern):
 #   gaussian_wrapping/tests (GW env) and submodules/artifixer_gs/tests (artifixer env; the nvdiffrast mesh test in the GW env).
 # Usage (from repo root): sbatch slurm/gw_tests.sh [pytest args, e.g. -k seed2gs]
 set -uo pipefail

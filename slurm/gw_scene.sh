@@ -25,7 +25,7 @@
 #   train/, so the voxel run's outputs are never touched.
 #   MASK_SOURCE=seed2gs SEED2GS_PROMPT="<text>": masks from Seed2GS on the $ITER train model instead of <sam2_masks_dir>
 #   (<sam2_masks_dir> is then unused). Training is shared with the provided-mask run (output/$METHOD/<name>/
-#   train, trained here if missing); seed2gs.py -> output/seed2gs/<name>/<prompt slug> (+ seed2gs_eval.json vs
+#   train, trained here if missing); seed2gs.py -> output/recon/seed2gs/<name>/<prompt slug> (+ seed2gs_eval.json vs
 #   <gt_masks_dir> and, when the provided run exists, vs its labels.pt); BEA-GS and everything after it go to
 #   output/$SEED2GS_METHOD/<name>/... (default ${METHOD}_seed2gs), whose train/ is a linked view of the shared model
 #   (symlinked PLY + cfg_args, own labels.pt / beags/), so provided-mask outputs are never touched. REMOVE stays 1.
@@ -33,7 +33,8 @@
 #   there (set SEED2GS_METHOD per prompt, e.g. gw_beags_seed2gs_<slug>, to keep each prompt's results).
 # Outputs (flat): output/$METHOD/<name>/{train,export,beags,export_beags,mesh}; per-label views:
 #   export_beags/label_<k>.ply (3DGS PLY, Gaussians of label k), mesh/label_<k>.ply (label-k region of the mesh),
-#   renders_labels_<FT_ITER>/{full,label_<k>,grid}/*.png (8 views; grid = GT | full | label_0 | label_1 ...).
+#   renders_labels_{<ITER>,<FT_ITER>}/{gt,full,label_<k>,without_<REMOVE>,grid}/*.png (8 views; grid = GT | full |
+#   label_0 | label_1 ... | without_<REMOVE>), compare_labels_<ITER>_<FT_ITER>.jpg (GW vs BEA-GS: full / object / without).
 # Skips: train, export, prepare (labels.pt + labeled_points.npz exist, beags/mask_source.txt names this masks dir
 #   (written by each prepare; a provided run without it, from before the stamp, is kept) and, for seed2gs, they are
 #   newer than its seed2gs.json), finetune, split export and pivot mesh exist. When prepare runs, finetune, split
@@ -64,7 +65,7 @@ case "$MASK_SOURCE" in
     if [ -z "$SEED2GS_PROMPT" ] || [[ "$SEED2GS_PROMPT" == *"|"* ]]; then
       echo "MASK_SOURCE=seed2gs needs one SEED2GS_PROMPT (no '|')" >&2; exit 1
     fi
-    S2=output/seed2gs/$NAME/$(slug "$SEED2GS_PROMPT")
+    S2=output/recon/seed2gs/$NAME/$(slug "$SEED2GS_PROMPT")
     PROVIDED_LABELS=$T/point_cloud/iteration_$ITER/labels.pt   # from a provided-mask run, when there was one
     if ! { [ -f "$S2/labels.pt" ] && [ -d "$S2/masks" ] && grep -sqF "\"model_path\": \"$T\"" "$S2/seed2gs.json" \
            && grep -sqF "\"iteration\": $ITER," "$S2/seed2gs.json"; }; then
@@ -106,6 +107,8 @@ if ! { [ -f "$M/point_cloud/iteration_$ITER/labels.pt" ] && [ -f "$M/beags/label
   FRESH=1                                              # new labels: everything built on them is stale
 fi
 $PY gaussian_wrapping/beags_eval.py -m "$M" --iteration "$ITER" --gt_masks "$GT" --masks "$MASKS"
+# end of GW: full / object / without object with the prepared labels (renders_labels_$ITER), for compare_labels_*.jpg
+$PY gaussian_wrapping/beags_render_labels.py -m "$M" --iteration "$ITER" --n_views 8 --remove "$REMOVE"
 OCC_ARGS=""
 if [ "$OCC_SOURCE" = mesh ]; then                      # mesh of the prepared model, before the finetune
   MT=output/$METHOD/$NAME/mesh_train
@@ -125,7 +128,8 @@ if [ "$FRESH" = 1 ] || [ ! -f "output/$METHOD/$NAME/export_beags/label_0.ply" ];
   $PY gaussian_wrapping/export_3dgs_ply.py -m "$B" --iteration "$FT_ITER" --split_labels \
       --out "output/$METHOD/$NAME/export_beags/point_cloud.ply"
 fi
-$PY gaussian_wrapping/beags_render_labels.py -m "$B" --iteration "$FT_ITER" --n_views 8
+$PY gaussian_wrapping/beags_render_labels.py -m "$B" --iteration "$FT_ITER" --n_views 8 --remove "$REMOVE"
+$PY gaussian_wrapping/beags_compare_figure.py "output/$METHOD/$NAME" --its "$ITER" "$FT_ITER" --label "$REMOVE"
 
 bash slurm/gw_hollow_metrics.sh "$B" "$FT_ITER" --label "$REMOVE" --masks "$MASKS"
 if [ "${MESH:-1}" = 1 ]; then

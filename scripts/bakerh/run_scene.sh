@@ -25,13 +25,13 @@
 #   mesh         GW pivot mesh + multi-label PAM, hole of label $LABEL; face counts   .../mesh   (soft: a failure
 #                is reported and the scene goes on, with an alpha hole for ArtiFixer)
 #   afinputs     beags_artifixer.py --variant $AF_VARIANT (normal) --hole_mode mesh|alpha: ArtiFixer-GS env.sh,
-#                ArtiFixer3D trains with this repo's train.py (AF3D_TRAIN_ARGS)  output/artifixer/<scene>/<variant>
+#                ArtiFixer3D trains with this repo's train.py (AF3D_TRAIN_ARGS)  output/recon/artifixer/<scene>/<variant>
 #   artifixer    ArtiFixer-GS scripts/run.sh (diffusion in the ArtiFixer repo's .venv): removal, split, single
 #                rollout, propagation, ArtiFixer3D (GW train.py --lpips_images), ArtiFixer3D+; run.sh skips its
 #                finished stages. With FULL=1, only for ARTIFIXER_SCENES (TA_BLUE_MOTOR PCV)
 #   seed2gs      opt-in (not in the default PHASES; soft): Seed2GS text-prompt labels on the 30k model (SAM3_PYTHON,
 #                SAM3_REPO, SAM3_CHECKPOINT; prompt SEED2GS_PROMPT or per scene) and their mask IoU vs the SAM3 masks
-#                output/seed2gs/<scene>/<prompt>
+#                output/recon/seed2gs/<scene>/<prompt>
 #   --- opt-in, never in the default phases (scripts/bakerh/stages/ runs them) ---
 #   holes        soft: removal holes side by side without diffusion (after artifixer with STAGES=prepare,removal,split):
 #                alpha | mesh | gavis per UNSEEN_THRESHS (0.5 0.3; needs afinputs with AF_UNSEEN=on) | alpha +
@@ -46,7 +46,7 @@
 #   renders_meshocc   label renders of beags_meshocc -> .../renders_labels_meshocc_33000, showcase/<scene>_meshocc_grid_all.jpg
 #   summary      report.py: every number above into <logs>/report.txt (run_all.sh puts it in REPORT.txt)
 # Outputs: output/<method>/<scene>/{masks,train,export,beags,export_beags,renders_labels_33000,mesh} (method
-# gw_beags_dw0.1), output/artifixer/<scene>/<variant>, output/seed2gs/<scene>.
+# gw_beags_dw0.1), output/recon/artifixer/<scene>/<variant>, output/recon/seed2gs/<scene>.
 # Logs: $BAKERH_RUN_DIR/<scene>/ (run_all.sh) or output/bakerh_logs/<stamp>_<scene>/: 00_config.log,
 # NN_<phase>.log, summary.log (start, end, duration, peak GPU memory of every phase), job_summary.txt
 # (what each phase found), FAILED (the phase that stopped the scene), SOFT_FAILED (soft phases that failed).

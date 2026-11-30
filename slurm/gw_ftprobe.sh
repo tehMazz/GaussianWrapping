@@ -17,15 +17,15 @@
 #   b10   + --lambda_alpha_obj 2.5 (the fix)
 #   occ0 / sag0 / piv0   one prior switched off (which term causes it)
 # Usage (from repo root): sbatch slurm/gw_ftprobe.sh base b10        Outputs (flat):
-#   output/ftprobe/<NAME>/<TAG><arm>        finetuned model (iteration FT_ITER) + beags/metrics_<FT_ITER>.json
-#   output/ftprobe/<NAME>/snaps_<TAG><arm>  stats.jsonl, label_1/, full/
+#   output/recon/ablations/ftprobe/<NAME>/<TAG><arm>        finetuned model (iteration FT_ITER) + beags/metrics_<FT_ITER>.json
+#   output/recon/ablations/ftprobe/<NAME>/snaps_<TAG><arm>  stats.jsonl, label_1/, full/
 # Knobs: SRC_MODEL (prepared model to finetune from), TAG (output name prefix), SNAP_EVERY (250),
 #        SNAP_DENSE_UNTIL (0; extra snapshots every SNAP_DENSE_EVERY=25 steps up to it).
-# Figure: python gaussian_wrapping/beags_ftprobe_figure.py output/ftprobe/<NAME> (CPU, login node).
+# Figure: python gaussian_wrapping/beags_ftprobe_figure.py output/recon/ablations/ftprobe/<NAME> (CPU, login node).
 set -euo pipefail
 source slurm/common.sh
 NAME=${NAME:-spinnerf_7}
-SRC_MODEL=${SRC_MODEL:-output/gw_beags/$NAME/train}
+SRC_MODEL=${SRC_MODEL:-output/recon/gw_beags/$NAME/train}
 D=/leonardo_work/IscrC_EditGS/repos/CVPR2027/InpaintingPaper/data/removal_scenes/masks/SPIn-NeRF
 GT=${GT:-$D/gt_masks/${NAME#spinnerf_}/masks}
 SAM=${SAM:-$D/training/sam2/${NAME#spinnerf_}/masks}
@@ -33,7 +33,7 @@ SNAP_EVERY=${SNAP_EVERY:-250}
 SNAP_DENSE_UNTIL=${SNAP_DENSE_UNTIL:-0}
 SNAP_DENSE_EVERY=${SNAP_DENSE_EVERY:-25}
 TAG=${TAG:-}
-O=output/ftprobe/$NAME
+O=output/recon/ablations/ftprobe/$NAME
 [ $# -gt 0 ] || { echo "usage: sbatch slurm/gw_ftprobe.sh <arm> [<arm> ...]  (base b10 occ0 sag0 piv0)" >&2; exit 2; }
 mkdir -p "$O"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader

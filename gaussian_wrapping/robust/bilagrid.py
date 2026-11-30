@@ -17,7 +17,8 @@
 
 """Per-view 3D bilateral grids (gsplat examples/lib_bilagrid.py, without the CP-4D grid and tensorly).
 
-Applied to the training render before the photometric loss; test, eval and export use the raw render.
+Applied to the training render before the photometric loss, in train.py and (frozen, load_trained_grid) in the BEA-GS
+finetune. A grid exists only for a training view, so test views, eval, export and novel views use the raw render.
 """
 import torch
 import torch.nn.functional as F
@@ -234,3 +235,44 @@ class BilateralGridModule:
     def load_state_dict(self, state):
         self.grid.load_state_dict(state["grid"])
         self.optimizer.load_state_dict(state["optimizer"])
+
+
+def load_trained_grid(model_path, iteration, num_views, mode="auto", device="cuda"):
+    """The training grids of a model, frozen, for a later stage that fits the same training views (beags_finetune).
+
+    mode: off -> None; auto -> <model>/bilagrid<iteration>.pth when it exists and the model's gs_stats.json says the
+    grid was still active at `iteration`, else None; on -> the same, but raise instead of returning None.
+    Returns None or (BilateralGridModule, decoupled), decoupled = trained with --appearance bilagrid+decoupled.
+    Grid index = camera uid = position in Scene.getTrainCameras() (train.py never shuffles them).
+    """
+    import json
+    import os
+    if mode == "off":
+        return None
+    path = os.path.join(model_path, f"bilagrid{iteration}.pth")
+    stats_path = os.path.join(model_path, "gs_stats.json")
+    stats = {}
+    if os.path.exists(stats_path):
+        with open(stats_path) as f:
+            stats = json.load(f)
+    appearance = stats.get("appearance")
+    until = (stats.get("bilagrid") or {}).get("until", -1)
+    reason = None
+    if not os.path.exists(path):
+        reason = f"no {path}"
+    elif appearance is not None and not str(appearance).startswith("bilagrid"):
+        reason = f"gs_stats.json appearance is {appearance!r}"
+    elif until is not None and 0 <= until < iteration:
+        reason = f"the grid stopped at iteration {until} (--bilagrid_until), before {iteration}"
+    if reason is not None:
+        if mode == "on":
+            raise FileNotFoundError(f"--bilagrid on: {reason}")
+        return None
+    module = BilateralGridModule(num_views=num_views, device=device)
+    state = torch.load(path, map_location=device)
+    n_saved = state["grid"]["grids"].shape[0]
+    if n_saved != num_views:
+        raise ValueError(f"{path} has {n_saved} grids, the model has {num_views} training views")
+    module.grid.load_state_dict(state["grid"])
+    module.grid.requires_grad_(False)
+    return module, appearance == "bilagrid+decoupled"

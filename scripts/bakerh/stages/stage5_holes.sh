@@ -9,7 +9,7 @@
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 export STAGES=prepare,removal,split AF_UNSEEN=on
 run_stage 5_holes afinputs,artifixer,holes \
-  "  output/artifixer/<scene>/$AF_DIR/hole_grid.jpg: photo | removal render | one column per hole mode | unseen map" \
-  "  output/artifixer/<scene>/$AF_DIR/<scene>/removal/: background renders without the object (what gets inpainted)" \
+  "  output/recon/artifixer/<scene>/$AF_DIR/hole_grid.jpg: photo | removal render | one column per hole mode | unseen map" \
+  "  output/recon/artifixer/<scene>/$AF_DIR/<scene>/removal/: background renders without the object (what gets inpainted)" \
   "  REPORT.txt: 'artifixer inputs' (object Gaussians, masks per photo, metric scale, caption)" \
   "next: bash scripts/bakerh/stages/stage6_artifixer.sh"

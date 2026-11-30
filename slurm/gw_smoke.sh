@@ -13,7 +13,7 @@
 # Smoke test on the debug QoS: every pytest file (GPU tests included), then LLFF fern at -r 8:
 #   300 its with GW defaults (exposure compensation, no new flag), 2000 its with everything on (bilateral grid,
 #   confidence, variance losses, hollowing from 1000), export, BEA-GS prepare + 300-it finetune + eval, hollow metrics.
-# Usage (from repo root): sbatch slurm/gw_smoke.sh      Outputs: output/smoke/fern/{gw_default,train,export,beags}.
+# Usage (from repo root): sbatch slurm/gw_smoke.sh      Outputs: output/smoke_tests/gw/fern/{gw_default,train,export,beags}.
 # pytest is not in the env: PYTEST_LIB (a `uv pip install --target` dir of pytest, default below) goes on PYTHONPATH.
 set -euo pipefail
 source slurm/common.sh
@@ -22,7 +22,7 @@ G=/leonardo_work/IscrC_EditGS/gabri/datasets
 SRC=/leonardo_work/IscrC_EditGS/repos/CVPR2027/InpaintingPaper/BEA-GS_FSplat/data/llff/fern
 MASKS=$G/nerf_llff_data_original/masks/training/sam2/fern/masks
 GT=$G/nerf_llff_data_original/masks/gt_masks/fern/masks
-O=output/smoke/fern
+O=output/smoke_tests/gw/fern
 rm -rf "$O"
 set -x
 TESTS=0                                                # a failing test does not stop the pipeline below

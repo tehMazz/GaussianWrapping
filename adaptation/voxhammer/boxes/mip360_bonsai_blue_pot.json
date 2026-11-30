@@ -1,0 +1,6 @@
+{
+  "frame": "N",
+  "note": "mip360_bonsai (label 1) pot only, for an appearance edit (blue glaze, keep_shape). Prep mesh in N (output/voxhammer/mip360_bonsai/roundtrip/render/mesh.ply, p2-p98 per z slice): pot footprint x -0.41..0.26, y -0.27..0.29, feet at z ~-0.40, rim top at z ~-0.22; above it only the trunk (x -0.27..0.10) and then the foliage (z > -0.06). Box = pot footprint + ~0.02, z -0.42 (just below the feet) to -0.215 (just above the rim), so the lacy foliage is never in the box; only the trunk base and pebbles inside the pot are.",
+  "lo": [-0.43, -0.29, -0.42],
+  "hi": [0.28, 0.31, -0.215]
+}

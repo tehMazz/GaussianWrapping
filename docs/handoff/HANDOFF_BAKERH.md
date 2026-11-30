@@ -76,7 +76,7 @@ logs in `output/bakerh_logs/<stamp>_stage<N>/{REPORT.txt,CHECK.txt}`.
 | `stage3_extract.sh` | export_beags, renders, showcase, metrics, hollow | `showcase/<scene>_grid_all.jpg` |
 | `stage4_mesh.sh` | mesh | `mesh/hole_1.ply` |
 | `stage4b_meshocc.sh` (opt.) | mesh_train, finetune_meshocc, labels_meshocc, renders_meshocc, metrics | `<scene>_meshocc_grid_all.jpg`, IoU vs stage 2 |
-| `stage5_holes.sh` | afinputs (`AF_UNSEEN=on`), artifixer `STAGES=prepare,removal,split`, holes | `output/artifixer/<scene>/<dir>/hole_grid.jpg` |
+| `stage5_holes.sh` | afinputs (`AF_UNSEEN=on`), artifixer `STAGES=prepare,removal,split`, holes | `output/recon/artifixer/<scene>/<dir>/hole_grid.jpg` |
 | `stage6_artifixer.sh` | afinputs, artifixer (all stages) | inpainted frames, `af3d/export/point_cloud.ply` |
 | `stage7_variant.sh` | stages 1-3 with `VARIANT=conf` or `gridfix` | own `METHOD`, compare with the baseline |
 

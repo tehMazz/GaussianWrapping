@@ -1,6 +1,6 @@
 """Figures for slurm/gw_ftprobe.sh (CPU only, login node is fine).
 
-    python gaussian_wrapping/beags_ftprobe_figure.py output/ftprobe/<scene> [--label 1] [--cell 220]
+    python gaussian_wrapping/beags_ftprobe_figure.py output/recon/ablations/ftprobe/<scene> [--label 1] [--cell 220]
 
 Reads <dir>/snaps_<arm>/stats.jsonl + renders and writes into <dir>/figures/:
     timeline_<arm>.jpg      rows = snapshot iterations, columns = views, label alone; row header = count, opacity, IoU

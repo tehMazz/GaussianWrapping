@@ -18,18 +18,18 @@
 #                                         copy, eval at 30k, then slurm/gw_ftprobe.sh base b10 on it (TAG=<VARIANT>_)
 # Variants (copies of submodules/diff-gaussian-rasterization_ours_beags, never the installed build):
 #   beags_relwin  window = max(0.4, 5% of the first-pass guess)      beags_infer  config.h TRAINING 0 (window 10, 7 splits)
-# Outputs: output/depthfix/<NAME>/holes_<variant>/ (holes.json, depth.npz, PNGs), output/depthfix/<NAME>/train_<variant>/
+# Outputs: output/recon/ablations/depthfix/<NAME>/holes_<variant>/ (holes.json, depth.npz, PNGs), output/recon/ablations/depthfix/<NAME>/train_<variant>/
 set -euo pipefail
 STAGE=${1:?usage: sbatch slurm/gw_depthfix.sh build|pipeline}
 source slurm/common.sh
 NAME=${NAME:-spinnerf_7}
-SRC=output/gw_beags/$NAME/train
+SRC=output/recon/gw_beags/$NAME/train
 D=/leonardo_work/IscrC_EditGS/repos/CVPR2027/InpaintingPaper/data/removal_scenes/masks/SPIn-NeRF
 GT=$D/gt_masks/${NAME#spinnerf_}/masks
 SAM=$D/training/sam2/${NAME#spinnerf_}/masks
 B=${B:-/leonardo_work/IscrC_EditGS/tmp_amazzucc/raster_variants}
 VARIANTS=${VARIANTS:-beags_relwin beags_infer}
-O=output/depthfix/$NAME
+O=output/recon/ablations/depthfix/$NAME
 mkdir -p "$O"
 holes() {  # holes TAG: depth-hole diagnostic with whatever rasterizer PYTHONPATH selects
   $PY gaussian_wrapping/beags_depth_holes.py -m "$SRC" --iteration "$ITER" --masks "$SAM" --n_views 6 \

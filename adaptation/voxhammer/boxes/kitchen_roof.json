@@ -1,0 +1,6 @@
+{
+  "frame": "N",
+  "note": "kitchen LEGO bulldozer: space above the rear cab (N frame: front = -y, up = +z; object top z = 0.30, cube top 0.5). Includes the cab's top frame and red light so an added part can attach. Add-a-part test.",
+  "lo": [-0.24, 0.08, 0.22],
+  "hi": [0.24, 0.48, 0.47]
+}

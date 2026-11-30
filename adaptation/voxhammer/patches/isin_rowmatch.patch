@@ -1,0 +1,18 @@
+diff --git a/voxhammer/edit_pipeline.py b/voxhammer/edit_pipeline.py
+index d47ef49..f601ebe 100644
+--- a/voxhammer/edit_pipeline.py
++++ b/voxhammer/edit_pipeline.py
+@@ -540,7 +540,12 @@ def run_edit(pipeline, render_dir, output_path, image_dir, is_text, source_promp
+         cond_src = pipeline.get_cond([source_prompt])
+         cond_tgt = pipeline.get_cond([target_prompt])
+     coords_delete = ply_to_coords(ply_delete_path)
+-    coords_preserve = coords_src[~torch.isin(coords_src, coords_delete).all(dim=1)]
++    # [adaptation fix, upstream issues #8 / #15] the original line tests each of x, y, z for value-set
++    # membership separately, so a voxel whose x, y and z each occur in *some* deleted voxel is dropped
++    # from the preserved set and the editable region inflates. Match whole (x, y, z) rows instead.
++    # coords_preserve = coords_src[~torch.isin(coords_src, coords_delete).all(dim=1)]
++    _vox_key = lambda c: (c[:, 0].long() * 64 + c[:, 1].long()) * 64 + c[:, 2].long()  # coords in [0, 64)
++    coords_preserve = coords_src[~torch.isin(_vox_key(coords_src), _vox_key(coords_delete))]
+ 
+     voxel_mask, ss_latent_mask, ss_self_kv_mask, cross_kv_mask = ply_to_ss_mask(coords_preserve, pre_mask)
+     noise, ss_latent, ss_kv = sample_sparse_structure_inverse(pipeline, cond_src, voxel_src, cfg_strength_stage_1_inverse, skip_step, is_text)

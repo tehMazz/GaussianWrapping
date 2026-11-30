@@ -15,12 +15,12 @@
 # 1. build $B/ours_full and $B/beags_full in place; 2. depth holes on the 30k spinnerf_7 model (stock vs full, depth.npz
 # to compare valid pixels) + depth views on kitchen; 3. 1000-it training of spinnerf_7 at -r 4 with the full recipe and
 # the multiview loss from 300 (configs/multiview/smoke.yaml) and depth-normal from 300, to prove forward+backward run.
-# Usage (from repo root): sbatch slurm/gw_today_smoke.sh      Outputs: output/gw_today_smoke/...
+# Usage (from repo root): sbatch slurm/gw_today_smoke.sh      Outputs: output/recon/gw_today_smoke/...
 set -euo pipefail
 source slurm/common.sh
 B=${B:-/leonardo_work/IscrC_EditGS/tmp_amazzucc/raster_variants}
 FULL=$B/beags_full:$B/ours_full
-O=output/gw_today_smoke
+O=output/recon/gw_today_smoke
 mkdir -p "$O"
 for V in ours_full beags_full; do
   echo "=== build $V [$(date +%T)]"
@@ -31,11 +31,11 @@ SAM=/leonardo_work/IscrC_EditGS/repos/CVPR2027/InpaintingPaper/data/removal_scen
 set -x
 (export PYTHONPATH=$FULL:$PYTHONPATH
  $PY -c "import diff_gaussian_rasterization_ours as a, diff_gaussian_rasterization_ours_beags as b; print('raster', a.__file__, b.__file__)"
- $PY gaussian_wrapping/beags_depth_holes.py -m output/gw_beags/spinnerf_7/train --iteration 30000 --masks "$SAM" \
+ $PY gaussian_wrapping/beags_depth_holes.py -m output/recon/gw_beags/spinnerf_7/train --iteration 30000 --masks "$SAM" \
      --n_views 6 --save_depth --out "$O/holes_full"
- $PY gaussian_wrapping/render_depth_views.py -m output/gw_beags/spinnerf_7/train --iteration 30000 --out "$O/depth_views_spinnerf_7_full"
- $PY gaussian_wrapping/render_depth_views.py -m output/gw_beags/mip360_kitchen/train --iteration 30000 --out "$O/depth_views_kitchen_full")
-$PY gaussian_wrapping/beags_depth_holes.py -m output/gw_beags/spinnerf_7/train --iteration 30000 --masks "$SAM" \
+ $PY gaussian_wrapping/render_depth_views.py -m output/recon/gw_beags/spinnerf_7/train --iteration 30000 --out "$O/depth_views_spinnerf_7_full"
+ $PY gaussian_wrapping/render_depth_views.py -m output/recon/gw_beags/mip360_kitchen/train --iteration 30000 --out "$O/depth_views_kitchen_full")
+$PY gaussian_wrapping/beags_depth_holes.py -m output/recon/gw_beags/spinnerf_7/train --iteration 30000 --masks "$SAM" \
     --n_views 6 --save_depth --out "$O/holes_stock"
 rm -rf "$O/train_r4"
 (export PYTHONPATH=$FULL:$PYTHONPATH

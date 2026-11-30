@@ -8,7 +8,7 @@
 #   VARIANT  unset = the baseline recipe (output/gw_beags_dw0.1); conf = train.py --confidence
 #            (output/gw_conf_beags_dw0.1, enables the confidence hole); gridfix = bilateral-grid drift fixes
 #            (GRIDFIX_ARGS, output/gw_gridfix_beags_dw0.1). A variant also gets its own ArtiFixer dir
-#            output/artifixer/<scene>/<AF_VARIANT>_<VARIANT>.
+#            output/recon/artifixer/<scene>/<AF_VARIANT>_<VARIANT>.
 #   GPU, DW, FORCE, AF_VARIANT, ... as in common.sh; --fg (first argument) runs in this terminal.
 STAGES_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 export SCENES=${SCENES:-"TA_BLUE_MOTOR Compressor"}

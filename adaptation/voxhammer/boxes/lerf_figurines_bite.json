@@ -1,0 +1,6 @@
+{
+  "frame": "N",
+  "note": "lerf_figurines (label 1, green apple plush) bite on the right side at the conditioning view. Apple in N (p2-p98 of the prep mesh): x -0.44..0.44, y -0.45..0.48, body z -0.37..0.29 (stem to 0.42). Conditioning camera at (+x,-y), image right = +x+y. Box = the +x / +x+y flank at mid height, the bite is carved inside it.",
+  "lo": [0.22, -0.05, -0.18],
+  "hi": [0.5, 0.4, 0.15]
+}

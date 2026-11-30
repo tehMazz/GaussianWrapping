@@ -1,7 +1,7 @@
 """Monocular depth + normal priors (MoGe-2) for a COLMAP scene, and how well they agree with the COLMAP geometry.
 
-    python gaussian_wrapping/mono_prior_prepare.py -s <scene> [-i images] --out output/mono_prior/<scene>/moge2 \
-        [--width 1008] [--ckpt .../moge-2-vitl-normal/.../model.pt]
+    python gaussian_wrapping/mono_prior_prepare.py -s <scene> [-i images] --out output/recon/mono_prior/<scene>/moge2 \
+        [--width 1008 | --max_width 1008] [--ckpt .../moge-2-vitl-normal/.../model.pt]
 
 Runs in the artifixer env (it has the `moge` package); needs a GPU. Per training image, writes in --out:
     depth/<name>.npy   float16 (H, W) metric depth along the camera z axis, 0 where MoGe's mask is off
@@ -93,6 +93,7 @@ def main():
     ap.add_argument("-i", "--images", default="images")
     ap.add_argument("--out", required=True)
     ap.add_argument("--width", type=int, default=0, help="resize images to this width (0 = keep)")
+    ap.add_argument("--max_width", type=int, default=0, help="resize only images wider than this (0 = keep)")
     ap.add_argument("--ckpt", default=CKPT)
     ap.add_argument("--n_viz", type=int, default=6)
     a = ap.parse_args()
@@ -111,6 +112,8 @@ def main():
         im = Image.open(os.path.join(a.source, a.images, e.name)).convert("RGB")
         if a.width and im.width != a.width:
             im = im.resize((a.width, round(im.height * a.width / im.width)), Image.LANCZOS)
+        elif a.max_width and im.width > a.max_width:
+            im = im.resize((a.max_width, round(im.height * a.max_width / im.width)), Image.LANCZOS)
         W, H = im.size
         fx = cam.params[0]
         fov_x = float(np.degrees(2 * np.arctan(cam.width / (2 * fx))))

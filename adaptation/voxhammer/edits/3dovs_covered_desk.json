@@ -1,0 +1,19 @@
+{
+  "_doc": "3dovs_covered_desk (3D-OVS, label 4, Winnie-the-Pooh plush) edits for adaptation/kitchen_edit.sbatch. Same fields as edits/kitchen.json. The plush fills the TRELLIS cube in z (head top at z 0.48-0.50 in N), so a hat on the head cannot fit; the edit is an appearance-only recolour of the red shirt (keep_shape). The round trip back side is a broken hollow shell, so the edit stays on the front-facing torso band. qwen_mask_hint none (2026-11-27): the grey-hint run failed fit2d.",
+  "default": "blue_shirt",
+  "source_text": "a Winnie-the-Pooh plush toy wearing a red shirt",
+  "presets": {
+    "blue_shirt": {
+      "box": "adaptation/boxes/3dovs_covered_desk_blue_shirt.json",
+      "prompt": "the same shirt with the same shape and folds, recoloured bright royal blue, with the same yellow 'Pooh' lettering; the yellow fur of the arms, paws, chin and belly stays yellow and unchanged",
+      "clip_text": "a Winnie-the-Pooh plush toy wearing a bright blue shirt",
+      "mask2d": "box",
+      "mask2d_dilate": 8,
+      "take_new_outside": false,
+      "new_dilate": 1,
+      "seed": 0,
+      "keep_shape": true,
+      "qwen_mask_hint": "none"
+    }
+  }
+}

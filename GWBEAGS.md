@@ -1,6 +1,6 @@
 # BEA-GS on Gaussian Wrapping
 
-Project state, results, open problems and next steps: `HANDOFF.md`.
+Project state, results, open problems and next steps: `docs/handoff/HANDOFF.md`.
 
 BEA-GS (SAG + labelled-voxel occupancy; BEA-GS_FSplat `BEAGS.md`) on the Gaussian Wrapping (GW) backbone, plus a
 hollowing stage (no geometry where none is needed), robustness to non-clean data, a multi-label mesh with per-object
@@ -17,32 +17,32 @@ git submodule update --init gaussian_wrapping/eval/TNTUniScanEvals   # mesh extr
 ```
 LPIPS weights (`gaussian_wrapping/lpipsPyTorch/weights`, used by the training report, `--lpips_images` and
 `metrics.py`) are links to the original GW checkout `/leonardo_work/IscrC_EditGS/repos/GaussianWrapping`.
-`.gitignore` ignores `*.sh` and `*.md` but re-includes `slurm/*.sh`, `scripts/bakerh/*.sh`, `GWBEAGS.md`, `HANDOFF.md`,
+`.gitignore` ignores `*.sh` and `*.md` but re-includes `slurm/*.sh`, `scripts/bakerh/*.sh`, `GWBEAGS.md`, `docs/handoff/HANDOFF.md`,
 `CLAUDE.md` and `logs/.gitkeep` (the SLURM scripts write `logs/%x_%j.out`, so `logs/` must exist before `sbatch`).
 
 ## Pipeline
 ```bash
-python gaussian_wrapping/train.py -s <scene> -m output/gw_beags/<name>/train --eval --rasterizer ours \
+python gaussian_wrapping/train.py -s <scene> -m output/recon/gw_beags/<name>/train --eval --rasterizer ours \
     --no-exposure_compensation --appearance bilagrid --hollow               # 30k, writes gs_stats.json
 python gaussian_wrapping/export_3dgs_ply.py -m <train> --iteration 30000 [--check --gs_python $GS_RENDER_PY]
-    # -> output/gw_beags/<name>/export; --check: native vs gsplat (gsplat_check.py in the gsplat env) -> gsplat_check.json
+    # -> output/recon/gw_beags/<name>/export; --check: native vs gsplat (gsplat_check.py in the gsplat env) -> gsplat_check.json
 python gaussian_wrapping/beags_prepare.py  -m <train> --iteration 30000 --masks <sam2 masks>   # labels.pt (-1 = never hit)
-python gaussian_wrapping/beags_finetune.py -m <train> --iteration 30000 --out output/gw_beags/<name>/beags [--hollow]
+python gaussian_wrapping/beags_finetune.py -m <train> --iteration 30000 --out output/recon/gw_beags/<name>/beags [--hollow]
     # --occ_source mesh --mesh_dir <dir with tets.npz>: L_occ / L_piv against the multi-label mesh of the prepared
-    # model (gw_mesh.sh MESH_OUT=output/gw_beags/<name>/mesh_train) instead of the labelled-point voxels;
+    # model (gw_mesh.sh MESH_OUT=output/recon/gw_beags/<name>/mesh_train) instead of the labelled-point voxels;
     # --mesh_max_nodes (2e8 per label) / --mesh_cell / --mesh_band (2 cells) set the distance grids (beags/mesh_field.py)
 python gaussian_wrapping/beags_eval.py     -m <beags> --iteration 33000 --gt_masks <gt> --masks <sam2 masks> [--render]
 python gaussian_wrapping/export_3dgs_ply.py -m <beags> --iteration 33000 --split_labels \
-    --out output/gw_beags/<name>/export_beags/point_cloud.ply                # + label_<k>.ply (Gaussians of label k)
+    --out output/recon/gw_beags/<name>/export_beags/point_cloud.ply                # + label_<k>.ply (Gaussians of label k)
 python gaussian_wrapping/beags_render_labels.py -m <beags> --iteration 33000 [--n_views 8]
-    # -> output/gw_beags/<name>/renders_labels_<it>/{full,label_<k>,grid}/<view>.png + grid_all.jpg
+    # -> output/recon/gw_beags/<name>/renders_labels_<it>/{full,label_<k>,grid}/<view>.png + grid_all.jpg
     #    (white bg; grid row = GT | full | label_0 | label_1 ...)
 python gaussian_wrapping/hollow_metrics.py -m <beags> --iteration 33000 [--object_mask <npy> --masks <dir>] [--floater_voxel <abs>]
     # keys hole_alpha / hole_alpha_8x8 / hole_alpha_unseen (were hole_emptiness*; old JSONs are still read)
 python gaussian_wrapping/pivot_based_mesh_extraction.py -m <beags> --iteration 33000 --sdf_mode ours --rasterizer ours
-python gaussian_wrapping/multilabel_mesh_extraction.py -m <beags> --iteration 33000 --remove <k> --out_dir output/gw_beags/<name>/mesh
+python gaussian_wrapping/multilabel_mesh_extraction.py -m <beags> --iteration 33000 --remove <k> --out_dir output/recon/gw_beags/<name>/mesh
 python gaussian_wrapping/seed2gs.py -m <train> --iteration 30000 --prompt "<text>" [--prompt ...]   # masks instead of SAM2
-python gaussian_wrapping/seed2gs_eval.py --seed output/seed2gs/<scene>/<slug> --gt_masks <gt> [--labels <labels.pt>]
+python gaussian_wrapping/seed2gs_eval.py --seed output/recon/seed2gs/<scene>/<slug> --gt_masks <gt> [--labels <labels.pt>]
 python gaussian_wrapping/beags/confidence_map.py -m <model> --iteration N --out <dir>   # models trained with --confidence
 python gaussian_wrapping/beags/unseen_map.py -m <beags> --iteration N --remove <k> --out <dir> [--kappa 1] [--vis]   # GAVIS unseen maps
 python gaussian_wrapping/beags_artifixer.py -m <beags> --label <k> --variant normal --masks <masks> --hole_mode mesh [--confidence_maps auto|on|off] \
@@ -55,12 +55,12 @@ python gaussian_wrapping/beags_artifixer.py -m <beags> --label <k> --variant nor
 Outputs are flat: `output/<method>/<name>/<mode>`, method in {gw, gw_hollow, gw_beags}, mode in {train, export, beags,
 export_beags, renders_labels_<it>, mesh}; `mesh/` holds `mesh_labels.ply`, `label_<k>.ply` (every label) and, with
 `--remove k`, `hole_<k>.ply` (label-k boundary + the k<->0 contact patch dilated by h) + `hole_<k>_closure.ply` (the
-patch) + `hole_<k>.json` (h, face counts) [+ `tets.npz` with `--save_tets`, to redo holes on CPU with `--from_tets`]; `output/seed2gs/<scene>/<prompt>`, `output/artifixer/<scene>/<variant>`.
+patch) + `hole_<k>.json` (h, face counts) [+ `tets.npz` with `--save_tets`, to redo holes on CPU with `--from_tets`]; `output/recon/seed2gs/<scene>/<prompt>`, `output/recon/artifixer/<scene>/<variant>`.
 
 ## SLURM (Leonardo, account IscrC_ESGS, from the repo root)
 | script | what |
 |---|---|
-| `slurm/gw_smoke.sh` | debug QoS, 30 min: every pytest file (GPU included) + LLFF fern -r 8: 300 its GW defaults, 2000 its all flags, export, prepare, 300-it finetune, eval, hollow metrics -> `output/smoke/fern` |
+| `slurm/gw_smoke.sh` | debug QoS, 30 min: every pytest file (GPU included) + LLFF fern -r 8: 300 its GW defaults, 2000 its all flags, export, prepare, 300-it finetune, eval, hollow metrics -> `output/smoke_tests/gw/fern` |
 | `slurm/gw_scene.sh <name> <scene> <masks> <gt> [train args]` | end to end: train 30k -> export -> BEA-GS -> per-label export + renders -> hollow metrics -> mesh + hole of `$REMOVE` -> render + metrics |
 | `slurm/launch_one_per_dataset.sh` | `gw_scene.sh` on one scene per dataset: mip360 room (`-i images_4`), 3D-OVS bed, LERF figurines, LLFF fern |
 | `slurm/gw_train.sh <name> <scene> [args]` | train + test renders + metrics (`output/$METHOD/<name>/train`) |
@@ -96,8 +96,8 @@ Plain GW arm: `METHOD=gw HOLLOW_ARGS= ROBUST_ARGS=--no-exposure_compensation`.
 torch 2.3.1+cu121, the CUDA extensions from `submodules/`, LPIPS weights, mesh deps), then per scene `run_scene.sh`:
 SAM3 masks -> GW 30k (bilateral grid + hollowing) -> export -> prepare -> finetune (dilation weight 0.1) -> label
 renders -> showcase (`output/gw_beags_dw0.1/showcase/<scene>_grid_all.jpg`: photo | full | label_0 | label_1) -> test
-metrics -> hollow metrics; `FULL=1` adds mesh + hole -> ArtiFixer inputs -> ArtiFixer. Handoff for the VM: `HANDOFF_BAKERH.md`. Send back `output/bakerh_logs/latest/REPORT.txt`. Outputs: `output/gw_beags_dw0.1/<scene>/
-{masks,train,export,beags,mesh}`, `output/artifixer/<scene>/normal`. Knobs in `scripts/bakerh/common.sh`.
+metrics -> hollow metrics; `FULL=1` adds mesh + hole -> ArtiFixer inputs -> ArtiFixer. Handoff for the VM: `docs/handoff/HANDOFF_BAKERH.md`. Send back `output/bakerh_logs/latest/REPORT.txt`. Outputs: `output/gw_beags_dw0.1/<scene>/
+{masks,train,export,beags,mesh}`, `output/recon/artifixer/<scene>/normal`. Knobs in `scripts/bakerh/common.sh`.
 
 ## train.py flags (all off by default)
 | flag | default | effect |
@@ -119,6 +119,28 @@ metrics -> hollow metrics; `FULL=1` adds mesh + hole -> ArtiFixer inputs -> Arti
 Every run writes `<model>/gs_stats.json`: Gaussians, filtered-opacity shares < 0.05 / < 0.1, median, mean opacity
 entropy, train seconds, LPIPS-only frames, appearance / confidence / hollow.
 
+## Object completion (mesh-native and Gaussian-native)
+Completes object k's never-observed side (back, bottom, occluded parts) from a learned 3D prior while keeping every
+observed part as it is. Both versions share one prepare step; the generators run in their own envs as subprocesses.
+```
+sbatch -A IscrC_P2R-GS slurm/gw_complete.sh NAME MODEL K [TETS]   # STAGES="prep gs mesh" (default)
+```
+| step | script (env) | what |
+|---|---|---|
+| prepare | `completion_prepare.py` (GW) | object frame (`object.json`: centre, gravity-up R, scale), `grids.npz` 128^3 known / free / other (unknown = never observed), per-Gaussian seen weight, 8 generator views (photo where k is visible, GW render of k alone where it is occluded) |
+| Gaussian: generate | `completion/trellis_complete.py` (TRELLIS) | TRELLIS-image-large (top-level `TRELLIS/`) in our frame: multi-view DINOv2 conditioning, sparse structure with known voxels forced on and free / other off at every step (re-encoded with `ss_enc`), best of 4 yaws, then SLat -> Gaussians (`gen_gs.npz`, world frame) |
+| Gaussian: merge | `completion_gs.py` (GW) | observed label-k Gaussians unchanged; closure (label k, seen < 1 px) removed; generated Gaussians kept only in never-observed voxels; seam colour match; 3D filter + scale / opacity un-bake; refit of the new rows only (colour, opacity) on the train views; a GW model dir + orbit renders before / after |
+| mesh: generate | `completion/pixal3d_complete.py` (Pixal3D) | Pixal3D multi-view (top-level `Pixal3D/`, TRELLIS.2 backbone) on the re-aimed prep views; mesh in world frame with no registration (`gen_world.{ply,glb}`) |
+| mesh: merge | `completion_mesh.py` (GW) | relabels only never-observed tets of the GW multi-label Delaunay (`tets.npz`, `--save_tets`): inside the generated solid -> k, label-k closure outside it -> empty; optional point insertion (re-triangulated tets take the label of the old tet holding their barycentre); `label_<k>.ply` re-exported, vertex colours from the photos (depth-tested) or the generated mesh (affine colour match); nvdiffrast renders before / after |
+
+Outputs: `output/completion/complete/NAME/kK/prep`, `output/completion/complete_gs/NAME/kK/{gen,model,renders_labels}`,
+`output/completion/complete_mesh/NAME/kK/{gen,mesh}`. Stages: `prep`, `gs` (= `gs_gen gs_merge`), `mesh` (= `mesh_gen
+mesh_merge`); `CITER` picks the model iteration (default latest), `*_ARGS` pass flags to each script.
+Envs: `TMP_ROOT/venvs/{trellis,pixal3d}` are uv venvs (python 3.10.20) whose `.pth` adds the site-packages of the
+working installs `/leonardo_work/IscrC_EditGS/gabri/venvs/{reconviagen_env,pixal3d_env}` (their interpreter is not
+readable for us). Weights: TRELLIS-image-large in `TMP_ROOT/hf_cache` (downloaded on the login node); Pixal3D, DINOv2/v3
+and NAF read from gabri's offline caches (`completion/pixal3d_pipeline/ckpts` is a symlink there).
+
 ## Code
 | where | what |
 |---|---|
@@ -134,4 +156,19 @@ entropy, train seconds, LPIPS-only frames, appearance / confidence / hollow.
 | `beags_render_labels.py` | per-label renders on `--n_views` views: full, each label alone, GT/full/labels grids, `grid_all.jpg` |
 | `seed2gs.py`, `seg/` | SAM3 text prompt -> seed -> orbits -> SAM3 tracking -> FlashSplat votes -> `labels.pt` + masks |
 | `beags_artifixer.py`, `submodules/artifixer_gs` | ArtiFixer-GS inputs (`env.sh`), `--eps2d 0`, alpha / mesh / gavis holes (`--hole_mode` default dilate; gavis = GAVIS unseen maps, HANDOFF 5d; `gw_artifixer.sh` uses mesh if `hole_<k>.ply` exists, else alpha; `run.sh` `DROP_POINTS=1`) |
+| `completion_{prepare,gs,mesh}.py`, `completion/` | object completion (section above): `frame.py` (object frame, grids, quaternions; numpy only), `trellis_complete.py`, `pixal3d_complete.py`, `gw_utils.py` (row surgery without an optimizer, orbit cameras), `mesh_render.py` (nvdiffrast) |
 | `tests/` (in `gaussian_wrapping/`) | rasterizer, extras, robust, hollow, BEA-GS utils, mesh, Seed2GS, ArtiFixer inputs; GPU tests skip without CUDA |
+
+## LSRM arm
+LSRM (Meta, CC BY-NC, installed in `/leonardo_work/IscrC_EditGS/repos/LSRM`, own env `lsrm_activate.sh`) as one more
+object-completion arm: `gaussian_wrapping/completion/lsrm_complete.py` turns a completion prep dir into LSRM's GSO
+layout (`prepare`: each prep view re-aimed at the object sphere centre as in Pixal3D, square at the photos' focal or more
+(>= 768 px; kitchen 864), one shared fov,
+OpenGL c2w, the object sphere scaled to radius 0.25 at the origin; `lsrm.json` keeps the world <-> LSRM similarity),
+runs `test_lrm_vol_sparse.py` with `test_rgb.sh`'s flags on the 8 views (`run`; the same 8 views are re-rendered as a fit
+check) and maps the textured mesh back to the world (`export` -> `gen_world.ply` with vertex colours, same format as
+Pixal3D's, `export.json`, `fit_check.jpg`). LSRM's output mesh is in its input world frame (x2 around
+`object_location`): checked on its GSO example with `lsrm_complete.py gso_check` (mesh projected into the masks, IoU
+~0.97). `lsrm_complete.py check --ply <GW ply>` projects the observed Gaussians of k through the written cameras (kitchen
+k1: >= 99.8 % inside the masks in every view, all within radius 0.5). Job: `sbatch slurm/gw_lsrm.sh` (`SCENE`, `K`,
+`PREP`, `OUT`, `CONDS`, default all three inputs; debug QoS) -> `output/completion/complete_lsrm/<scene>/k<k>/gen[_<cond>]`.

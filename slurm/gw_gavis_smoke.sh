@@ -16,10 +16,10 @@
 #   3. artifixer_gs.removal split with HOLE_MODE alpha and gavis (UNSEEN_THRESH list, default "0.5 0.3"), plus mesh when
 #      <scene>/removal/mesh_front exists -> <afx>/<scene>/removal_split_<mode>; the existing removal_split is untouched
 #   4. beags/hole_grid.py -> <afx>/hole_grid.jpg (photo | removal render | holes | unseen map, 8 frames)
-# Usage (from repo root): sbatch slurm/gw_gavis_smoke.sh [<afx dir>, default output/artifixer/fern/normal]
+# Usage (from repo root): sbatch slurm/gw_gavis_smoke.sh [<afx dir>, default output/recon/artifixer/fern/normal]
 set -uo pipefail
 source slurm/common.sh
-AFX=$(realpath "${1:-output/artifixer/fern/normal}")
+AFX=$(realpath "${1:-output/recon/artifixer/fern/normal}")
 PYTEST_LIB=${PYTEST_LIB:-/leonardo_work/IscrC_EditGS/tmp_amazzucc/pylib_gw}
 AF_PY=${AF_PY:-/leonardo_scratch/fast/IscrC_EditGS/envs/artifixer/bin/python}
 read -r MODEL ITER LABEL COLMAP IMAGES < <($PY -c "

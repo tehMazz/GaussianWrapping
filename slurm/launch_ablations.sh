@@ -6,7 +6,7 @@
 #
 # Usage (from repo root):  bash slurm/launch_ablations.sh [group ...]      groups (default: all four)
 #   arms        gw          GW recipe + ROBUST_ARGS, no hollowing (HOLLOW_ARGS=)       train -> beags -> hollow metrics
-#               gw_hollow   = output/gw_beags/<name>/train (the full arm's train mode: same flags, no extra job)
+#               gw_hollow   = output/recon/gw_beags/<name>/train (the full arm's train mode: same flags, no extra job)
 #               gw_beags    full pipeline, slurm/gw_scene.sh (train, BEA-GS, renders, hollow metrics, mesh)
 #               (fastgs_beags is the baseline in ../BEA-GS_FSplat, not launched here)
 #   appearance  hollowing on, ROBUST_ARGS per arm                                       train -> hollow metrics
@@ -25,7 +25,7 @@
 #               gw_h5           H5 colour / normal variance losses are OFF in the full arm: this arm turns them ON
 #                               (ROBUST_ARGS + --lambda_color_var 0.5 --lambda_normal_var 0.005)
 #   piv         gw_beags_nopiv  BEA-GS finetune with --lambda_piv 0 on the full arm's train model: train/ is a
-#                               symlink to output/gw_beags/<name>/train (gw_beags.sh reads output/$METHOD/<name>/train)
+#                               symlink to output/recon/gw_beags/<name>/train (gw_beags.sh reads output/$METHOD/<name>/train)
 # Scene (Mip-NeRF 360, paths as slurm/launch_one_per_dataset.sh / HANDOFF 10): SCENE (kitchen), NAME (mip360_$SCENE),
 #   TRAIN_EXTRA (-i images_4). Knobs: SUBMIT (0), FORCE, REMOVE (1: object label of the hole metrics), FULL_METHOD
 #   (gw_beags), HM_ARGS (extra hollow_metrics.py args, e.g. "--floater_voxel 0.02" so the floater counts of
@@ -45,7 +45,7 @@ MASKS=${MASKS:-$MM/training/sam2/$SCENE/masks}
 GT=${GT:-$MM/gt_masks/$SCENE/masks}
 read -ra TRAIN_EXTRA <<< "${TRAIN_EXTRA--i images_4}"
 REMOVE=${REMOVE:-1}
-FULL_METHOD=${FULL_METHOD:-gw_beags}
+FULL_METHOD=${FULL_METHOD:-recon/gw_beags}
 ITER=${ITER:-30000}
 FT_ITER=${FT_ITER:-33000}
 read -ra HM <<< "${HM_ARGS:-}"
@@ -82,6 +82,7 @@ N=0
 job() {
   local done_path=$1 deps=$2 jname=$3 envs=() d dep=() line
   shift 3
+  jname=${jname//\//_}                                   # METHOD may hold a group prefix (recon/...)
   while [ "$1" != -- ]; do envs+=("$1"); shift; done; shift
   if [ -z "${FORCE:-}" ] && [ -n "$done_path" ] && [ -e "$done_path" ]; then
     echo "# skip $jname (exists: $done_path)"; LAST=; return
@@ -148,9 +149,9 @@ for g in "${GROUPS_[@]}"; do
       arm gw_nofinal "$ROBUST_DEFAULT" "$HOLLOW_DEFAULT --no_hollow_finalize" beags
       arm gw_h5 "$ROBUST_DEFAULT --lambda_color_var 0.5 --lambda_normal_var 0.005" "$HOLLOW_DEFAULT" beags ;;
     piv)
-      p=gw_beags_nopiv; b=output/$p/$NAME/beags
+      p=recon/ablations/gw_beags_nopiv; b=output/$p/$NAME/beags
       echo; echo "# $p: beags_finetune.py --lambda_piv 0 on output/$FULL_METHOD/$NAME/train (symlinked as $p's train)"
-      link="mkdir -p output/$p/$NAME && ln -sfn ../../$FULL_METHOD/$NAME/train output/$p/$NAME/train"
+      link="mkdir -p output/$p/$NAME && ln -sfn $PWD/output/$FULL_METHOD/$NAME/train output/$p/$NAME/train"
       echo "$link"
       [ "$SUBMIT" != 1 ] || eval "$link"
       # without the full job in this run, its train model must already exist (else gw_beags.sh fails at prepare)

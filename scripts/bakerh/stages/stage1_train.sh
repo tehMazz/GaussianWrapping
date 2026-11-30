@@ -4,6 +4,6 @@
 # Usage: bash scripts/bakerh/stages/stage1_train.sh   [SCENES=..., VARIANT=conf|gridfix]
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 run_stage 1_train check,masks,train,export,metrics \
-  "  REPORT.txt: 'test views train 30000' PSNR / SSIM / LPIPS (raw render: the grid lowers it, see HANDOFF.md 7.1)" \
+  "  REPORT.txt: 'test views train 30000' PSNR / SSIM / LPIPS (raw render: the grid lowers it, see docs/handoff/HANDOFF.md 7.1)" \
   "  output/$METHOD/<scene>/train/test/ours_30000/renders: test renders next to gt/" \
   "next: bash scripts/bakerh/stages/stage2_segment.sh"

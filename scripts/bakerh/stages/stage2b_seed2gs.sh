@@ -8,5 +8,5 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 export SAM3_PYTHON
 run_stage 2b_seed2gs seed2gs \
   "  REPORT.txt: 'seed2gs' SAM3 score, object Gaussians, seconds, mask IoU vs the SAM3 masks" \
-  "  output/seed2gs/<scene>/<prompt>/masks: the Seed2GS masks per view" \
+  "  output/recon/seed2gs/<scene>/<prompt>/masks: the Seed2GS masks per view" \
   "next: bash scripts/bakerh/stages/stage3_extract.sh"

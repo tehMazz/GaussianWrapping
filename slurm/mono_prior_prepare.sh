@@ -11,18 +11,19 @@
 #SBATCH --mem=64G
 #SBATCH --output=logs/%x_%j.out
 # MoGe-2 depth + normal priors for one scene, plus their agreement with the COLMAP points (gaussian_wrapping/mono_prior_prepare.py).
-#   sbatch slurm/mono_prior_prepare.sh <scene>     scene: spinnerf_7 | mip360_kitchen
-# Output: output/mono_prior/<scene>/moge2/{depth,normal}/<image>.npy, stats.json, viz.jpg
+#   sbatch slurm/mono_prior_prepare.sh <scene>     scene: any name in the removal index (spinnerf_7, 3dovs_bed, ...)
+# Scene dir and image folder (-i) come from the index; images wider than 1008 px are resized to 1008.
+# Output: output/recon/mono_prior/<scene>/moge2/{depth,normal}/<image>.npy, stats.json, viz.jpg
 set -euo pipefail
 S=${1:?scene}
 PY=/leonardo_scratch/fast/IscrC_EditGS/envs/artifixer/bin/python
+INDEX=${INDEX:-/leonardo_work/IscrC_EditGS/repos/CVPR2027/InpaintingPaper/data/removal_scenes/index.json}
 export HF_HUB_OFFLINE=1
-case $S in
-  spinnerf_7)     SRC=/leonardo_work/IscrC_EditGS/repos/CVPR2027/InpaintingPaper/data/removal_scenes/scenes/SPIn-NeRF/7; ARGS="--width 1008" ;;
-  mip360_kitchen) SRC=/leonardo_work/IscrC_EditGS/datasets/mip360/kitchen; ARGS="-i images_4" ;;
-  *) echo "unknown scene $S" >&2; exit 2 ;;
-esac
+read -r SRC IMG < <($PY -c "
+import json, sys
+e = json.load(open('$INDEX'))['$S']; a = e['args']
+print(e['scene_dir'], a[a.index('-i') + 1] if '-i' in a else 'images')")
 set -x
-$PY gaussian_wrapping/mono_prior_prepare.py -s "$SRC" $ARGS --out output/mono_prior/$S/moge2
+$PY gaussian_wrapping/mono_prior_prepare.py -s "$SRC" -i "$IMG" --max_width 1008 --out output/recon/mono_prior/$S/moge2
 set +x
 echo "mono_prior $S OK [$(date +%T)]"

@@ -1,0 +1,18 @@
+{
+  "_doc": "lerf_teatime (LeRF teatime, label 1, small red apple with a thin brown stem, no leaf) edits for adaptation/kitchen_edit.sbatch. Same fields as edits/kitchen.json. One green leaf added on the existing stem, growing sideways toward image right (+x+y in N) at the conditioning camera (az -45, el 15; camera at +x,-y, image right = +x+y). The apple fills the TRELLIS cube (body top z ~0.37, stem tip at 0.5), so the leaf must stay low and sideways, not upward. Shape edit (adds a part), with a margin template so the leaf stays inside the box.",
+  "default": "leaf",
+  "source_text": "a red apple with a short brown stem",
+  "presets": {
+    "leaf": {
+      "box": "adaptation/boxes/lerf_teatime_leaf.json",
+      "prompt": "one bright green apple leaf attached to the base of the brown stem, the leaf lying almost flat and pointing to the right over the top of the apple, a solid oval leaf with a pointed tip",
+      "clip_text": "a red apple with a brown stem and one bright green leaf",
+      "mask2d": "box",
+      "mask2d_dilate": 8,
+      "take_new_outside": false,
+      "new_dilate": 1,
+      "seed": 0,
+      "qwen_template": "Fill the flat grey area with {prompt}, matching the style, lighting, materials and viewpoint of the rest of the image. Make the leaf clearly smaller than the grey area: keep all of it well inside the grey area, with a margin of plain white background between the leaf and the top and right edges of the grey area, keep the brown stem, do not make the apple bigger, and paint the rest of the grey area outside the apple, stem and leaf as plain white background. Keep everything outside the grey area exactly unchanged."
+    }
+  }
+}

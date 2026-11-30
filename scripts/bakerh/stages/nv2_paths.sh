@@ -7,7 +7,7 @@
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 export STAGES=trajectory,prepare
 run_trajs nv2_paths afinputs,artifixer,trajcands \
-  "  output/artifixer/<scene>/<AF_DIR>/<scene>/trajectory_input.png: top view of the path over the walls" \
-  "  output/artifixer/<scene>/<AF_DIR>/path_candidates.jpg: 16 GW renders along the path (holes / floaters = what ArtiFixer fixes)" \
-  "  output/artifixer/<scene>/<AF_DIR>/<scene>/trajectory_input_info.json: frames, clearance, rejected cameras" \
+  "  output/recon/artifixer/<scene>/<AF_DIR>/<scene>/trajectory_input.png: top view of the path over the walls" \
+  "  output/recon/artifixer/<scene>/<AF_DIR>/path_candidates.jpg: 16 GW renders along the path (holes / floaters = what ArtiFixer fixes)" \
+  "  output/recon/artifixer/<scene>/<AF_DIR>/<scene>/trajectory_input_info.json: frames, clearance, rejected cameras" \
   "next: bash scripts/bakerh/stages/nv3_artifixer.sh"

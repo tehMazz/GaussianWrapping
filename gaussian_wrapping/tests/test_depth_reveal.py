@@ -3,12 +3,15 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
 import torch
 
-from beags import depth_reveal as dr
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # gaussian_wrapping/ (as the sibling test files),
+                                                               # so the file also collects when run on its own
+from beags import depth_reveal as dr  # noqa: E402
 
 H, W, F = 40, 60, 50.0
 

@@ -366,3 +366,61 @@ def test_cuda_bilagrid_identity_and_grad():
     (out.sum() + grid.tv_loss()).backward()
     assert image.grad is not None and grid.grid.grids.grad[2].abs().sum() > 0
     assert grid.grid.grids.grad[0].abs().sum() == 0
+
+
+def _saved_grid(tmp_path, n_views=3, it=100, stats=None, gain=1.5):
+    """A trained-looking grid (view 1 doubles red by `gain`) saved as train.py saves it, plus gs_stats.json."""
+    import json
+    grid = BilateralGridModule(num_views=n_views, device="cpu")
+    with torch.no_grad():
+        grid.grid.grids[1, 0] *= gain                       # first affine entry of view 1: R -> gain * R
+    torch.save(grid.state_dict(), tmp_path / f"bilagrid{it}.pth")
+    if stats is not None:
+        (tmp_path / "gs_stats.json").write_text(json.dumps(stats))
+    return grid
+
+
+def test_load_trained_grid_modes(tmp_path):
+    from robust.bilagrid import load_trained_grid
+    stats = {"appearance": "bilagrid", "bilagrid": {"until": -1}}
+    ref = _saved_grid(tmp_path, stats=stats)
+    assert load_trained_grid(str(tmp_path), 100, 3, "off", device="cpu") is None
+    assert load_trained_grid(str(tmp_path), 200, 3, "auto", device="cpu") is None        # no bilagrid200.pth
+    with pytest.raises(FileNotFoundError):
+        load_trained_grid(str(tmp_path), 200, 3, "on", device="cpu")
+    grid, decoupled = load_trained_grid(str(tmp_path), 100, 3, "auto", device="cpu")
+    assert not decoupled and not grid.grid.grids.requires_grad
+    torch.testing.assert_close(grid.grid.grids, ref.grid.grids)
+    with pytest.raises(ValueError):                                                     # view count mismatch
+        load_trained_grid(str(tmp_path), 100, 4, "auto", device="cpu")
+
+
+def test_load_trained_grid_respects_stats(tmp_path):
+    import json
+    from robust.bilagrid import load_trained_grid
+    _saved_grid(tmp_path, stats={"appearance": "bilagrid", "bilagrid": {"until": 50}})
+    assert load_trained_grid(str(tmp_path), 100, 3, "auto", device="cpu") is None       # grid stopped at 50 < 100
+    with pytest.raises(FileNotFoundError):
+        load_trained_grid(str(tmp_path), 100, 3, "on", device="cpu")
+    (tmp_path / "gs_stats.json").write_text(json.dumps({"appearance": "bilagrid+decoupled", "bilagrid": {"until": -1}}))
+    assert load_trained_grid(str(tmp_path), 100, 3, "auto", device="cpu")[1] is True
+    (tmp_path / "gs_stats.json").write_text(json.dumps({"appearance": "none"}))
+    assert load_trained_grid(str(tmp_path), 100, 3, "auto", device="cpu") is None
+    (tmp_path / "gs_stats.json").unlink()                                               # no stats: trust the file
+    assert load_trained_grid(str(tmp_path), 100, 3, "auto", device="cpu") is not None
+
+
+def test_frozen_grid_grades_its_view_and_passes_grad_to_render(tmp_path):
+    from robust.bilagrid import load_trained_grid
+    _saved_grid(tmp_path, stats={"appearance": "bilagrid", "bilagrid": {"until": -1}}, gain=1.5)
+    grid, _ = load_trained_grid(str(tmp_path), 100, 3, "auto", device="cpu")
+    image = torch.full((3, 8, 10), 0.4, requires_grad=True)
+    torch.testing.assert_close(grid.apply(image, 0), image)                             # identity view
+    out = grid.apply(image, 1)
+    torch.testing.assert_close(out[0], torch.full((8, 10), 0.6))                        # R scaled by 1.5
+    torch.testing.assert_close(out[1:], image[1:])
+    # the finetune's photo loss: grad reaches the render, never the frozen grid
+    loss, _ = photometric_loss(image, torch.full((3, 8, 10), 0.6), compensated=out)
+    loss.backward()
+    assert image.grad is not None and image.grad.abs().sum() > 0
+    assert grid.grid.grids.grad is None

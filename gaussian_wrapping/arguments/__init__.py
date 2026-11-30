@@ -9,7 +9,7 @@
 # For inquiries contact  george.drettakis@inria.fr
 #
 
-from argparse import ArgumentParser, Namespace
+from argparse import ArgumentParser, Namespace, BooleanOptionalAction
 import sys
 import os
 
@@ -33,7 +33,11 @@ class ParamGroup:
                     group.add_argument("--" + key, ("-" + key[0:1]), default=value, type=t)
             else:
                 if t == bool:
-                    group.add_argument("--" + key, default=value, action="store_true")
+                    # a flag that defaults to True also gets --no-<key> (e.g. --no-opacity_reset for B6);
+                    # otherwise it could never be turned off from the command line
+                    group.add_argument("--" + key, default=value,
+                                       action=BooleanOptionalAction if vars(self)[key]
+                                       else "store_true")
                 else:
                     group.add_argument("--" + key, default=value, type=t)
 
@@ -104,6 +108,8 @@ class OptimizationParams(ParamGroup):
         self.contrib_min = 0.01
         self.prune_untouched = True           # also prune rows no view gated in a whole epoch
         self.epoch_prune_until_iter = -1      # -1 = follow densify_until_iter
+        self.epoch_prune_from_iter = 0        # no EpochPrune before this iteration (early blobs occlude ~all rows)
+        self.epoch_prune_max_frac = 1.0       # <1: one EpochPrune removes at most this share of rows (lowest mass first)
         self.budget_cap = 0                   # 0 = off; else hard Gaussian budget with a sqrt ramp
         self.budget_warmup_offset = 500
         self.lambda_alpha = 0.0               # scene rendered-alpha -> 1 (B9)

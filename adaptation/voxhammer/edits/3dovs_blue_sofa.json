@@ -1,0 +1,18 @@
+{
+  "_doc": "3dovs_blue_sofa (3D-OVS, label 2, round orange pig plush) local shape edit for adaptation/kitchen_edit.sbatch (EDIT=<name>). Same fields as edits/kitchen.json. Bunny ears (judge's first idea) do not fit: the pig fills the TRELLIS cube in x and y (0.49 of 0.5), the head top is at z 0.32 (only ~0.17 room above) and one ear points sideways 0.05 from the x=0.5 face. A compact bright red bow on the head top fits with a margin. The conditioning view (az -45, el 15) sees the pig's back and head top, not the face. qwen_mask_hint none (2026-11-27): with the grey hint Qwen filled the box with fur and put the bow outside it.",
+  "default": "red_bow",
+  "source_text": "a round orange pig plush toy",
+  "presets": {
+    "red_bow": {
+      "box": "adaptation/boxes/3dovs_blue_sofa_red_bow.json",
+      "prompt": "the same plush toy, unchanged, with one small bright red ribbon bow added on the top of its head between the two small ears",
+      "clip_text": "a round orange pig plush toy with a bright red bow on its head",
+      "mask2d": "box",
+      "mask2d_dilate": 8,
+      "take_new_outside": false,
+      "new_dilate": 1,
+      "seed": 0,
+      "qwen_mask_hint": "none"
+    }
+  }
+}

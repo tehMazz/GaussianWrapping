@@ -1,0 +1,6 @@
+{
+  "frame": "N",
+  "note": "3dovs_covered_desk (label 4, Winnie-the-Pooh plush) red shirt, for a keep_shape recolour to blue. Object in N (p2-p98 of the prep mesh): x -0.09..0.27, y -0.36..0.37, z -0.44..0.45; it fills the cube in z (head top at 0.48-0.50), so no room for a hat. Shirt (red mesh vertices visible at the conditioning view): z -0.15..0.11, y -0.34..0.32 (sleeve ends), front x up to 0.19; source voxels of the torso in that band reach x -0.20 at the back. Box = torso band, x from -0.21 (covers the back of the shirt) to 0.22, y -0.35..0.33 (sleeves in, paws at |y|>0.35 out), z -0.15 (front hem) to 0.09 (just under the chin; the raised -y shoulder reaches 0.11).",
+  "lo": [-0.21, -0.35, -0.15],
+  "hi": [0.22, 0.33, 0.09]
+}

@@ -32,14 +32,14 @@
 #                  below it (run.sh, needs the maps)
 #   CAPTION, METRIC_SCALE, AF_ROOT, STAGES, AF3D_STEPS, NUM_VIEWS, SEEDS, ... as BEA-GS_FSplat slurm/beags_artifixer.sh
 #   AF3D_TRAIN_ARGS  train.py flags of the ArtiFixer3D distillation (default: GW recipe + bilagrid + hollow)
-# Output (flat): output/artifixer/<name>/<variant>/{env.sh,inputs.json,object_mask.npy,export/,[confidence/,][unseen/,]<name>/}.
+# Output (flat): output/recon/artifixer/<name>/<variant>/{env.sh,inputs.json,object_mask.npy,export/,[confidence/,][unseen/,]<name>/}.
 set -euo pipefail
 NAME=$1; LABEL=$2; VARIANT=$3; MASKS=${4:-}
 source slurm/common.sh
 ENVS=/leonardo_scratch/fast/IscrC_EditGS/envs
 MODEL=$ROOT/$(model_dir "$NAME" beags)
 SCENE=$(basename "$NAME")
-O=$ROOT/output/artifixer/$SCENE/$VARIANT
+O=$ROOT/output/recon/artifixer/$SCENE/$VARIANT
 HOLE_MESH=$ROOT/output/$METHOD/$NAME/mesh/hole_$LABEL.ply
 if [ -z "${HOLE_MODE:-}" ]; then HOLE_MODE=alpha; [ ! -f "$HOLE_MESH" ] || HOLE_MODE=mesh; fi
 AF=/leonardo_work/IscrC_EditGS/repos/CVPR2027/ArtiFixer

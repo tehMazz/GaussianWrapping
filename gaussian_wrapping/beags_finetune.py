@@ -1,8 +1,8 @@
 """BEA-GS step 2: label-aware finetune of a prepared GW model (2dgs train_finetune_size.py).
 
-    python gaussian_wrapping/beags_finetune.py -m <model> [--out output/gw_beags/<scene>/beags] [--hollow ...]
+    python gaussian_wrapping/beags_finetune.py -m <model> [--out output/recon/gw_beags/<scene>/beags] [--hollow ...]
 
-loss = 0.8 L1 + 0.2 D-SSIM + lambda_sag * mean(SAG * boundary_weight) + lambda_occ * L_occ + lambda_piv * L_piv
+loss = 0.8 L1 + 0.2 D-SSIM (on the frozen training grid's graded render, --bilagrid) + lambda_sag * mean(SAG * boundary_weight) + lambda_occ * L_occ + lambda_piv * L_piv
 Never-hit Gaussians (label -1) are pruned first. No densification; opacity pruning every `prune_interval`;
 sparse Adam steps every iteration on the visible Gaussians plus those reached by L_occ / L_piv.
 Saves <out or model>/point_cloud/iteration_<loaded + ft_iterations>/{point_cloud.ply, labels.pt}.
@@ -34,6 +34,8 @@ from beags.mesh_field import MeshField
 from beags.occupancy import LabeledVoxels, occupancy_loss, voxel_size
 from beags.pivots import pivot_loss
 from gaussian_renderer.beags_api import render_labels
+from robust.bilagrid import load_trained_grid
+from robust.losses import photometric_loss
 from utils.loss_utils import l1_loss
 
 
@@ -70,6 +72,10 @@ def add_args(parser):
     parser.add_argument("--dilation_weight", type=float, default=1.0)
     parser.add_argument("--prune_opacity", type=float, default=0.05)
     parser.add_argument("--prune_interval", type=int, default=100)
+    parser.add_argument("--bilagrid", choices=["auto", "on", "off"], default="auto",
+                        help="photo loss on the render graded by the model's frozen training grid "
+                             "(<model>/bilagrid<iteration>.pth), as train.py fitted these views; auto = when that "
+                             "file exists and the grid was active at the end of training; off = raw render")
     ft_probe.add_args(parser)
     if "--hollow" in sys.argv:
         from hollow.schedule import HollowSchedule
@@ -138,6 +144,13 @@ def finetune(dataset, pipe, opt, args):
     if probe is not None:
         probe.snapshot(0, gaussians, pipe)
 
+    # Same photo loss as training: with a bilateral grid, train.py fitted grid(render) to each photo. Without it here
+    # the finetune would re-fit each view's colour into the Gaussians (HANDOFF 7.1: +3.2 dB of colour re-fit).
+    grid = load_trained_grid(dataset.model_path, start, len(cameras), args.bilagrid)
+    grid, grid_decoupled = grid if grid is not None else (None, False)
+    print(f"[beags] photo loss on the {'graded (frozen training grid)' if grid else 'raw'} render"
+          + (", decoupled SSIM" if grid_decoupled else ""))
+
     stack = []
     progress = tqdm(range(1, args.ft_iterations + 1), desc="BEA-GS finetune")
     for it in progress:
@@ -154,8 +167,12 @@ def finetune(dataset, pipe, opt, args):
         if cam.gt_mask is not None:
             alpha_mask = cam.gt_mask.cuda()
             gt = gt * alpha_mask + bg[:, None, None] * (1.0 - alpha_mask)
-        photo = (1 - opt.lambda_dssim) * l1_loss(out["render"], gt) + \
-            opt.lambda_dssim * (1 - fused_ssim(out["render"][None], gt[None], padding="valid"))
+        if grid is not None:
+            photo, _ = photometric_loss(out["render"], gt, compensated=grid.apply(out["render"], cam.uid),
+                                        lambda_dssim=opt.lambda_dssim, decoupled=grid_decoupled)
+        else:
+            photo = (1 - opt.lambda_dssim) * l1_loss(out["render"], gt) + \
+                opt.lambda_dssim * (1 - fused_ssim(out["render"][None], gt[None], padding="valid"))
         sag = (out["sag"] * boundary).mean()
         labels = gaussians.labels
         occ = occupancy_loss(gaussians, labels, voxels, args.samples_per_gaussian,
@@ -216,7 +233,11 @@ def finetune(dataset, pipe, opt, args):
                 progress.set_postfix(photo=f"{photo.item():.4f}", sag=f"{sag.item():.5f}", occ=f"{occ.item():.5f}",
                                      piv=f"{piv.item():.4f}", n=gaussians.get_xyz.shape[0])
 
-    save(dataset, gaussians, args.out or dataset.model_path, start + args.ft_iterations)
+    out_dir = args.out or dataset.model_path
+    save(dataset, gaussians, out_dir, start + args.ft_iterations)
+    if grid is not None:  # the finetuned model keeps its (unchanged) grid, for later train-view stages
+        torch.save({"grid": grid.grid.state_dict(), "optimizer": grid.optimizer.state_dict()},
+                   os.path.join(out_dir, f"bilagrid{start + args.ft_iterations}.pth"))
 
 
 if __name__ == "__main__":

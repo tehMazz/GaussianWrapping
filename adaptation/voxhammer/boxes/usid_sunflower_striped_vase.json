@@ -1,0 +1,6 @@
+{
+  "frame": "N",
+  "note": "usid_sunflower (360-USID, label 1) wicker vase only, flowers excluded. In N (prep mesh, output/voxhammer/usid_sunflower/roundtrip/render/mesh.ply, per-z-slice p2-p98): vase x -0.255..0.115, y -0.14..0.21, z -0.5 (bottom, sets the cube scale) .. ~-0.03; the flower bouquet starts at z ~-0.02 and spans x -0.38..0.36, y -0.47..0.48, top z ~0.45. Box = vase footprint + ~0.015, z from -0.5 to -0.05 (stops under the flowers). Appearance-only edit (keep_shape).",
+  "lo": [-0.27, -0.155, -0.5],
+  "hi": [0.13, 0.225, -0.05]
+}

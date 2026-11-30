@@ -16,18 +16,18 @@
 #   scene: spinnerf_7 | mip360_kitchen
 # Steps: train.py 30k -> render.py test + metrics.py -> GW mesh (pivot_based_mesh_extraction, zfar 1e4) -> stills
 # (render_depth_views, render_mesh_views: >= 5 views) -> camera-path frames (rgb / depth / normal / mesh) for the videos.
-# smoke: 1000 its at -r 8, multiview + depth-normal from 300, 10 path frames, into output/gw_today_smoke/<scene>.
-# Outputs: output/gw_today/<scene>/{train, video, depth_views, mesh_views}
+# smoke: 1000 its at -r 8, multiview + depth-normal from 300, 10 path frames, into output/recon/gw_today_smoke/<scene>.
+# Outputs: output/recon/gw_today/<scene>/{train, video, depth_views, mesh_views}
 # Variants: METHOD=<name> (output/<name>/<scene>, smoke: output/<name>_smoke/<scene>) and TRAIN_EXTRA="<train.py flags>",
-#   e.g. METHOD=gw_mono_nd TRAIN_EXTRA="--mono_prior_dir output/mono_prior/spinnerf_7/moge2 --mono_prior_config normal_depth"
+#   e.g. METHOD=recon/ablations/gw_mono_nd TRAIN_EXTRA="--mono_prior_dir output/recon/mono_prior/spinnerf_7/moge2 --mono_prior_config normal_depth"
 set -euo pipefail
 S=${1:?scene}; MODE=${2:-full}
 # Rasterizers: the installed ones, which carry the full-bracket depth once slurm/install_full_bracket.sh has run
 # (check: sbatch slurm/verify_full_bracket.sh). RASTER_PATH=<beags dir>:<ours dir> overrides with test builds.
 export RASTER_PATH=${RASTER_PATH:-}
-METHOD=${METHOD:-gw_today}         # before common.sh, which otherwise sets METHOD=gw_beags
+METHOD=${METHOD:-recon/gw_today}         # before common.sh, which otherwise sets METHOD=gw_beags
 source slurm/common.sh
-PATHJ=output/compare/$S/path.json
+PATHJ=output/figures/compare/$S/path.json
 if [ "$MODE" = smoke ]; then O=output/${METHOD}_smoke/$S; else O=output/$METHOD/$S; fi
 M=$O/train
 case $S in

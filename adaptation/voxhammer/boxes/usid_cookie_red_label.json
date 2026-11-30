@@ -1,0 +1,6 @@
+{
+  "frame": "N",
+  "note": "usid_cookie (360-USID, label 1, Pepperidge Farm Chesapeake cookie bag) front printed panel. Bag in N (p2-p98 of output/voxhammer/usid_cookie/roundtrip/render/mesh.ply): x -0.27..0.275, y -0.30..0.31, z -0.43..0.47 (bag fills the cube in z, so no shape edit above it is possible). The +x face (x ~0.275) is the big 'Chesapeak' panel with the cookie photo, the right face in 2d_render.png (az -45, el 15). Box = thin slab around that face (x 0.20..0.34; source voxels reach x ~0.33, a wider hi x 0.36 adds no source voxel), y trimmed to -0.26..0.27 to leave the side-face corners out, z -0.44..0.22 = the vertical part below the top slope/fold.",
+  "lo": [0.20, -0.26, -0.44],
+  "hi": [0.34, 0.27, 0.22]
+}

@@ -1,0 +1,6 @@
+{
+  "frame": "N",
+  "note": "usid_skateboard (360-USID, label 1, upside-down skateboard, wheels up). Prep mesh p2-p98 in N: x -0.124..0.114 (width), y -0.46..0.47 (length), z -0.026..0.111 (min/max z +-0.123 from a small floater under the deck at y~0). Source voxels: deck top layer z 0.023 (x +-0.12); truck baseplates z 0.039 (x +-0.04); trucks + wheels z 0.055..0.117, x +-0.117, y +-0.305 (two trucks at y ~ +-0.27). Box = both trucks and their wheels plus room for ~1.5x wheels: from just above the deck (z 0.045, takes the baseplate layer, not the deck) to 0.20, x +-0.18, y +-0.38. Cube top 0.5, so the bigger wheels fit easily.",
+  "lo": [-0.18, -0.38, 0.045],
+  "hi": [0.18, 0.38, 0.20]
+}

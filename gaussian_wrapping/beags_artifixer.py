@@ -12,7 +12,7 @@ Variants (as BEA-GS_FSplat slurm/beags_artifixer.sh):
                           no removal, ArtiFixer3D+ on a novel camera path (TRAJ_MODE object|vidsplat|travel);
                           object orbits the label-k Gaussians.
 The GW PLY is not standard 3DGS (3D filter, normals, extra fields): export_3dgs_ply.py bakes it into --out/export/.
-Writes, into --out (default output/artifixer/<scene>/<variant>; never inside the model dir):
+Writes, into --out (default output/recon/artifixer/<scene>/<variant>; never inside the model dir):
     export/point_cloud.ply  standard INRIA 3DGS PLY (PLY), same Gaussians in the same order as the GW PLY
     object_mask.npy   bool [P], labels.pt == k, aligned 1:1 with the exported PLY vertex order
     confidence/       per-view artifact map <image stem>.png (+ info.json) of a model trained with --confidence:
@@ -443,7 +443,7 @@ def build_parser():
                         help="ArtiFixer3D trainer run in this repo (default: <python> gaussian_wrapping/train.py --rasterizer ours)")
     parser.add_argument("--train_args", default="", help="extra trainer flags (FASTGS_ARGS)")
     parser.add_argument("--scene", default="", help="default: <scene> of output/<method>/<scene>/<mode>, else the model dir name")
-    parser.add_argument("--out", default="", help="default: output/artifixer/<scene>/<variant>")
+    parser.add_argument("--out", default="", help="default: output/recon/artifixer/<scene>/<variant>")
     return parser
 
 
@@ -467,7 +467,7 @@ def main(argv=None):
     obj = object_mask_from_labels(labels, num_gaussians, args.label)
 
     scene = args.scene or scene_name(model)
-    out = os.path.abspath(args.out or os.path.join(ROOT_DIR, "output", "artifixer", scene, args.variant))
+    out = os.path.abspath(args.out or os.path.join(ROOT_DIR, "output", "recon", "artifixer", scene, args.variant))
     assert not out.startswith(model + os.sep), f"{out} is inside the model dir"
     os.makedirs(out, exist_ok=True)
     ply = os.path.join(out, "export", "point_cloud.ply")

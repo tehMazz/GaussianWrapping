@@ -18,7 +18,7 @@
 #   Several '|'-separated prompts share one SAM3 load (e.g. LERF figurines, 7 objects:
 #   "green apple|green toy chair|old camera|porcelain hand|red apple|red toy chair|rubber duck with red hat").
 #   LABELS defaults to <model_dir>/point_cloud/iteration_<iteration>/labels.pt (a provided-mask beags_prepare.py of the
-#   same model) when it exists. SEED2GS_ROOT (default output/seed2gs/<name>, <name> = the dir above <model_dir>, as in
+#   same model) when it exists. SEED2GS_ROOT (default output/recon/seed2gs/<name>, <name> = the dir above <model_dir>, as in
 #   output/<method>/<name>/train).
 # Output: $SEED2GS_ROOT/<prompt slug>/{labels.pt,masks/,seed2gs.json[,seed2gs_eval.json]} (a prompt SAM3 does not
 #   find: seed2gs_failed.json only), plus $SEED2GS_ROOT/seed2gs_eval.json (mIoU over prompts, failed ones as empty
@@ -29,7 +29,7 @@ set -euo pipefail
 M=$1; IT=$2; PROMPTS=$3; shift 3
 source slurm/common.sh
 export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1          # compute nodes have no internet
-ROOT_S2=${SEED2GS_ROOT:-output/seed2gs/$(basename "$(dirname "$(realpath "$M")")")}
+ROOT_S2=${SEED2GS_ROOT:-output/recon/seed2gs/$(basename "$(dirname "$(realpath "$M")")")}
 LABELS=${LABELS:-$M/point_cloud/iteration_$IT/labels.pt}
 IFS='|' read -r -a LIST <<< "$PROMPTS"
 ARGS=(); DIRS=()

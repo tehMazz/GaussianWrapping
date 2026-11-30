@@ -14,12 +14,12 @@
 #   --check renders the train + test views with render_ours in the GW env, dumps them, and runs gaussian_wrapping/
 #   gsplat_check.py in the gsplat env (GS_RENDER_PY) on the exported PLY. Also runs the CPU tests of the check.
 # Usage (from repo root): sbatch slurm/gw_gsplat_check.sh [model dir] [iteration]
-#   default model output/smoke/fern/train (slurm/gw_smoke.sh), iteration -1 (latest). Knobs (env):
+#   default model output/smoke_tests/gw/fern/train (slurm/gw_smoke.sh), iteration -1 (latest). Knobs (env):
 #   GS_RENDER_PY  Python with torch + gsplat (default the gsplat env)
 #   CHECK_ARGS    extra export_3dgs_ply.py flags (e.g. "--check_stride 4 --check_splits train --keep_check_views")
 # Output (flat, next to the model dir): <model>/../export/{point_cloud.ply,export_info.json,gsplat_check.json}.
 set -euo pipefail
-MODEL=${1:-output/smoke/fern/train}; MODEL=${MODEL%/}; ITERATION=${2:--1}
+MODEL=${1:-output/smoke_tests/gw/fern/train}; MODEL=${MODEL%/}; ITERATION=${2:--1}
 source slurm/common.sh
 PYTEST_LIB=${PYTEST_LIB:-/leonardo_work/IscrC_EditGS/tmp_amazzucc/pylib_gw}
 export GS_RENDER_PY=${GS_RENDER_PY:-/leonardo_scratch/fast/IscrC_EditGS/envs/gsplat/bin/python}

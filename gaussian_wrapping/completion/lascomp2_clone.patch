@@ -1,0 +1,109 @@
+diff --git a/trellis/pipelines/samplers/flow_euler.py b/trellis/pipelines/samplers/flow_euler.py
+index 11d2cc0..2a46581 100644
+--- a/trellis/pipelines/samplers/flow_euler.py
++++ b/trellis/pipelines/samplers/flow_euler.py
+@@ -9,9 +9,15 @@ from .guidance_interval_mixin import GuidanceIntervalSamplerMixin
+ import math
+ from ...modules import sparse as sp
+ import torch.nn.functional as F
+-from trellis.representations.mesh.point_mesh_dist import point_to_face_only, point_mesh_face_distance, mean_nn_distance
++try:  # [BEA-GS patch] pytorch3d / kaolin are used by the benchmark losses only, not by sample_lascomp
++    from trellis.representations.mesh.point_mesh_dist import point_to_face_only, point_mesh_face_distance, mean_nn_distance
++except ImportError:
++    point_to_face_only = point_mesh_face_distance = mean_nn_distance = None
+ from .point_sdf_opt import sdf_zero_level_loss, trilinear_sdf_at_points, sdf_zero_level_l2, sample_sdf_with_idx_grid, sample_sdf_with_idx_grid_coarse_kernel
+-import kaolin
++try:
++    import kaolin
++except ImportError:
++    kaolin = None
+ 
+ 
+ def _expand_t_like_x(t, x):
+@@ -191,7 +197,11 @@ class FlowEulerSampler(Sampler):
+         steps: int = 50,
+         rescale_t: float = 1.0,
+         verbose: bool = True,
++        forbid_voxel=None,
++        step_callback=None,
+         **kwargs):
++        # [BEA-GS patch] forbid_voxel: bool grid like partial_voxel, forced OFF where the partial is forced ON
++        # (None = stock LaS-Comp); step_callback(t, pred_voxel): called with the decoded x0 BEFORE the replacement.
+         sample = noise
+         voxel_mask = partial_voxel.bool()
+         mask_pos = (partial_voxel == 1).float()
+@@ -219,11 +229,14 @@ class FlowEulerSampler(Sampler):
+             
+ 
+                 pred_voxel = (decoder(x_0) > 0.0).float()
+-                
++                if step_callback is not None:
++                    step_callback(float(t), pred_voxel)
+                 
+ 
+                 print("time is {}, voxel num before insert gt:{}".format(t, torch.sum(pred_voxel)))
+                 pred_voxel[voxel_mask] = 1.0
++                if forbid_voxel is not None:
++                    pred_voxel[forbid_voxel] = 0.0
+ 
+                 
+ 
+@@ -242,8 +255,12 @@ class FlowEulerSampler(Sampler):
+                 x_1 = sample + (1-t) * pred_v
+ 
+                 pred_voxel = (decoder(x_0) > 0.0).float()
++                if step_callback is not None:
++                    step_callback(float(t), pred_voxel)
+                 print("time is {}, voxel num before insert gt:{}".format(t, torch.sum(pred_voxel)))
+                 pred_voxel[voxel_mask] = 1.0
++                if forbid_voxel is not None:
++                    pred_voxel[forbid_voxel] = 0.0
+                 print("time is {}, voxel num after insert gt:{}".format(t, torch.sum(pred_voxel)))
+                 
+                 x_0_new = encoder(pred_voxel, sample_posterior=False)
+diff --git a/trellis/pipelines/trellis_image_to_3d.py b/trellis/pipelines/trellis_image_to_3d.py
+index e9050d5..21bdec9 100644
+--- a/trellis/pipelines/trellis_image_to_3d.py
++++ b/trellis/pipelines/trellis_image_to_3d.py
+@@ -72,7 +72,12 @@ class TrellisImageTo3DPipeline(Pipeline):
+         """
+         Initialize the image conditioning model.
+         """
+-        dinov2_model = torch.hub.load('facebookresearch/dinov2', name, pretrained=True)
++        import os
++        local = os.path.join(torch.hub.get_dir(), 'facebookresearch_dinov2_main')  # [BEA-GS patch] offline nodes
++        if os.path.isdir(local):
++            dinov2_model = torch.hub.load(local, name, source='local', pretrained=True)
++        else:
++            dinov2_model = torch.hub.load('facebookresearch/dinov2', name, pretrained=True)
+         dinov2_model.eval()
+         self.models['image_cond_model'] = dinov2_model
+         transform = transforms.Compose([
+@@ -265,8 +270,8 @@ class TrellisImageTo3DPipeline(Pipeline):
+         ret = {}
+         if 'mesh' in formats:
+             ret['mesh'] = self.models['slat_decoder_mesh'](slat)
+-        # if 'gaussian' in formats:
+-        #     ret['gaussian'] = self.models['slat_decoder_gs'](slat)
++        if 'gaussian' in formats and 'slat_decoder_gs' in self.models:  # [BEA-GS patch] re-enabled
++            ret['gaussian'] = self.models['slat_decoder_gs'](slat)
+         # if 'radiance_field' in formats:
+         #     ret['radiance_field'] = self.models['slat_decoder_rf'](slat)
+         return ret
+diff --git a/trellis/representations/mesh/flexicubes/flexicubes.py b/trellis/representations/mesh/flexicubes/flexicubes.py
+index 93e47b6..2972031 100644
+--- a/trellis/representations/mesh/flexicubes/flexicubes.py
++++ b/trellis/representations/mesh/flexicubes/flexicubes.py
+@@ -14,7 +14,11 @@
+ # limitations under the License.
+ import torch
+ from .tables import *
+-from kaolin.utils.testing import check_tensor
++try:
++    from kaolin.utils.testing import check_tensor
++except ImportError:  # [BEA-GS patch] input check only
++    def check_tensor(*args, **kwargs):
++        return True
+ 
+ __all__ = [
+     'FlexiCubes'

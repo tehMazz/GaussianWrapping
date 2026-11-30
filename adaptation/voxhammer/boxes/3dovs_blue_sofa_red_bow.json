@@ -1,0 +1,6 @@
+{
+  "frame": "N",
+  "note": "3dovs_blue_sofa (3D-OVS, label 2, round pig plush) red bow on top of the head. Pig voxels in N (render/voxels.ply, floor scrap at y<-0.15 excluded): x -0.21..0.49, y -0.13..0.49, z -0.35..0.37; the cube scale is set by a floor scrap at x,y ~ -0.5. Pig is tilted: head top z ~0.30-0.32 over x -0.04..0.29, y 0.10..0.35; ear A tip at (-0.01, 0.30, 0.37), ear B sticks out sideways at x 0.37..0.45, z 0.16..0.27 (only 0.05 to the x=0.5 face, so bunny ears do not fit). Box = head cap between the two ears (both ears outside it in 3D), z 0.26 (just under the head top) to 0.48: about 0.17 of room above the head for a bow ~0.10 tall.",
+  "lo": [0.04, 0.08, 0.26],
+  "hi": [0.34, 0.42, 0.48]
+}

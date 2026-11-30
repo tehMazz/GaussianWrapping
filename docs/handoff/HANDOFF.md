@@ -95,7 +95,7 @@ Pipeline, in order (usage in `GWBEAGS.md`, end to end in `slurm/gw_scene.sh`):
 | BEA-GS | `beags/` (`common`, `consensus`, `labels`, `masks`, `metrics`, `occupancy`, `pivots`, `splits`), `beags_prepare.py`, `beags_finetune.py`, `beags_eval.py` | Consensus masks, label votes, SAG, labelled-voxel occupancy, pivot term. Label -1 = never hit (pruned). The finetune also prunes raw opacity < 0.05 every 100 its |
 | Per-label renders | `beags_render_labels.py` | 8 views: `full/`, `label_<k>/`, `grid/` (GT, full, label_0, label_1 per row) plus a stacked `grid_all.jpg` |
 | Multi-label mesh | `multilabel_mesh_extraction.py`, `utils/multilabel_meshing.py` | See the list below the table |
-| Seed2GS masks | `seed2gs.py`, `seg/` (`sam3.py`, `sam3_runner.py`, `orbits.py`, `lift.py`, `votes.py`) | Text prompt -> seed lift -> flat + spiral orbits (`--n_views` 24 each) -> SAM3 tracking -> FlashSplat votes -> `labels.pt` + masks in `output/seed2gs/<scene>/<prompt>` |
+| Seed2GS masks | `seed2gs.py`, `seg/` (`sam3.py`, `sam3_runner.py`, `orbits.py`, `lift.py`, `votes.py`) | Text prompt -> seed lift -> flat + spiral orbits (`--n_views` 24 each) -> SAM3 tracking -> FlashSplat votes -> `labels.pt` + masks in `output/recon/seed2gs/<scene>/<prompt>` |
 | ArtiFixer-GS | `beags_artifixer.py`, `submodules/artifixer_gs` (local branch `gw`) | See the list below the table |
 | Scripts | `slurm/*.sh`, `scripts/bakerh/` (VM: `run_all.sh`, `run_scene.sh`, `setup.sh`, `common.sh`, `masks_to_beags.py`) | Every knob is in `slurm/common.sh`. `sbatch` copies the job script at submission (section 10) |
 | Tests | `gaussian_wrapping/tests/`: 9 files, 158 tests (2026-10-29) | GPU tests skip without CUDA |
@@ -146,22 +146,22 @@ Changes to existing GW files:
   `renders_<it>/{extracted_k,removal_k}` from `beags_eval --render`;
 - `labels.pt` next to each PLY;
 - `<model>/mesh_ours_2pivots.ply`, `hollow_metrics_<it>.json` and `object_mask_<k>_<it>.npy`;
-- ArtiFixer3D trains into `output/artifixer/<scene>/<variant>/<scene>/af3d/fastgs` (named fastgs, but it is GW).
+- ArtiFixer3D trains into `output/recon/artifixer/<scene>/<variant>/<scene>/af3d/fastgs` (named fastgs, but it is GW).
 
 To re-prepare with other masks, delete `train/beags/labeled_points.npz`, because `gw_scene.sh` skips prepare when it
 exists.
 
 ## 5b. Added on 2026-10-29 (smoke-tested on fern; gsplat check also on kitchen)
 Smoke: `sbatch slurm/gw_tests.sh` (GPU pytest) and `sbatch slurm/gw_smoke_features.sh` (the features on the fern smoke
-models), both debug QoS, neither deletes `output/smoke/fern`. Results (jobs 62723512, 62723514, 2026-10-29):
+models), both debug QoS, neither deletes `output/smoke_tests/gw/fern`. Results (jobs 62723512, 62723514, 2026-10-29):
 - **Tests on GPU:** 157 passed, 1 skipped (needs gsplat + CUDA in one env); ArtiFixer-GS 53 passed + the nvdiffrast mesh test.
 - **grid** (2000 its, identity/mean 10, until 1500, lambda_raw 0.2, + confidence): ran, `bilagrid{1000,2000}.pth` saved,
-  identity_rms 0.0034, view_spread_rms 0.0029, in-loop test PSNR 25.95 / 27.21 (`output/smoke/fern_features/grid`).
+  identity_rms 0.0034, view_spread_rms 0.0029, in-loop test PSNR 25.95 / 27.21 (`output/smoke_tests/gw/fern_features/grid`).
 - **gsplat check FAILS** (open problem 7.5): drop vs photos 1.03 dB on fern, 1.63 dB on kitchen 30k, 1.39 dB on kitchen
   33k (target <= 0.5), with alpha MAE <= 0.00016 everywhere.
 - **conf:** 20 maps, mean confidence 0.96, no pixel < 0.5 (2000-it model; the maps carry little signal yet).
 - **mesh:** contact h = 0.404 (voxel 0.094 x 4.3): hole = 840k object faces + 39k patch faces (old closure: 159 faces).
-  The previous fern mesh is kept in `output/smoke/fern/mesh_prev`.
+  The previous fern mesh is kept in `output/smoke_tests/gw/fern/mesh_prev`.
 - **seed2gs:** 130 s total (was 175): SAM3 import 81 s + build 11 s (overlapped with the scene load; 88 s waited),
   detect 32 s, tracking 4 s. IoU 0.710 / Gaussian IoU 0.832 as in 6. Still > 1 min: the SAM3 import from gabri's env.
 - **artifixer** (prepare + removal + split, no diffusion): **passes** after two fixes (jobs 62728410, 62729701):
@@ -172,7 +172,7 @@ models), both debug QoS, neither deletes `output/smoke/fern`. Results (jobs 6272
     kitchen 244 of 279). `beags_artifixer.py --fallback_masks <SAM2 masks>` (`FALLBACK_MASKS` in `gw_artifixer.sh`)
     links the consensus mask where there is one, else the SAM2 one, into `<out>/masks`.
   - Result: 20/20 frames, mesh hole (879k faces rasterized), hole fraction 0.39; `CONF_THRESH=0.5` added nothing (no
-    pixel below 0.5 on this short model). Outputs: `output/artifixer/fern/normal/fern/{removal,removal_split}`.
+    pixel below 0.5 on this short model). Outputs: `output/recon/artifixer/fern/normal/fern/{removal,removal_split}`.
 
 | item | code | what |
 |---|---|---|
@@ -224,7 +224,7 @@ the BEA-GS labelled-point voxels (`--occ_source points`, the default, is unchang
   default 2 cells of that label), pivot d = that distance (h = that band). Off the grid: label 0 = inside, objects = outside.
 - Rejected: open3d signed distance to `label_<k>.ply` (0.02-0.1 M queries/s on the fern meshes, hours for a 512^3
   grid, and the sign needs watertight meshes); a per-iteration CPU query (~1-2 h finetune instead of 2 min).
-- Pipeline: `gw_scene.sh OCC_SOURCE=mesh` (linked train model, output in `output/gw_beags_meshocc/<name>`, mesh of the
+- Pipeline: `gw_scene.sh OCC_SOURCE=mesh` (linked train model, output in `output/recon/gw_beags_meshocc/<name>`, mesh of the
   prepared model -> `mesh_train`, +~12 min on kitchen);
   `gw_mesh.sh MESH_OUT`. Smoke: `slurm/gw_smoke_meshocc.sh` (fern).
 - Tests: `tests/test_mesh_field.py` 9 passed on CPU (cube-in-box tets vs analytic distance, band, off-grid, cache,
@@ -234,7 +234,7 @@ the BEA-GS labelled-point voxels (`--occ_source points`, the default, is unchang
     run: voxel 0.404); finetune 65 it/s (voxel run 58).
   - Train-view IoU / BIoU / EIoU / BEIoU: 0.748 / 0.624 / 0.831 / 0.455; voxel run (job 62575946): 0.739 / 0.651 /
     0.830 / 0.526.
-  - Renders: `output/smoke/fern/renders_labels_meshocc_2300/grid_all.jpg`, visually on par with
+  - Renders: `output/smoke_tests/gw/fern/renders_labels_meshocc_2300/grid_all.jpg`, visually on par with
     `renders_labels_2300/fern_labels_8views.jpg`.
   - Fern has 1 GT view, so this only shows the path works. Kitchen (`OCC_SOURCE=mesh`, another `METHOD`) is next.
 
@@ -254,8 +254,8 @@ Hole share of the image (fern: all 20 frames; kitchen: every 4th frame, 70 of 27
 compared: `hole_1.ply` predates the contact patch and `mesh_front` was not rendered.
 | scene | alpha | gavis 0.5 | gavis 0.3 | mesh |
 |---|---|---|---|---|
-| fern smoke (`output/artifixer/fern/normal/hole_grid.jpg`) | 36.1% | 36.2% | 36.8% | 38.4% |
-| kitchen 33k (`output/artifixer/mip360_kitchen/normal/hole_grid.jpg`) | 13.43% | 13.45% | 13.48% | - |
+| fern smoke (`output/recon/artifixer/fern/normal/hole_grid.jpg`) | 36.1% | 36.2% | 36.8% | 38.4% |
+| kitchen 33k (`output/recon/artifixer/mip360_kitchen/normal/hole_grid.jpg`) | 13.43% | 13.45% | 13.48% | - |
 
 Kitchen, measured on the same 70 frames:
 - **The hole is the deleted silhouette in every mode.** Deleted alpha > 0.05 alone covers 13.426%; see-through background
@@ -275,7 +275,7 @@ Not run: diffusion on a `gavis` hole, and the BakerH VM (`setup.sh` builds the r
 ## 6. Results so far
 GPU used in total: ~14 min of debug-QoS jobs (6 jobs) + 60 min for kitchen.
 
-### Smoke: LLFF fern, `-r 8` (`output/smoke/fern`)
+### Smoke: LLFF fern, `-r 8` (`output/smoke_tests/gw/fern`)
 Produced by `slurm/gw_smoke.sh` job 62575681 (tests + training) plus the debug scripts in `tmp_amazzucc/gw_debug/`. The
 smoke script itself has **never completed in one job**: 62575681 failed at export, before the `get_combined_args` fix.
 - **Tests:** 104/104 passed in job 62575681 (2026-10-28 16:11), plus ArtiFixer `tests/test_removal.py -k mesh_front_cuda`.
@@ -294,7 +294,7 @@ smoke script itself has **never completed in one job**: 62575681 failed at expor
 - **Renders:** `renders_labels_2300/grid/*.png`. The fern is extracted cleanly. In label 0 the region where the fern was
   is empty (white). A few leaf fragments remain in label 0 at the hole border.
 
-### Full run: Mip-NeRF 360 kitchen, `images_4` (779x520), job 62590809, 59:40 on 1 GPU -> `output/gw_beags/mip360_kitchen`
+### Full run: Mip-NeRF 360 kitchen, `images_4` (779x520), job 62590809, 59:40 on 1 GPU -> `output/recon/gw_beags/mip360_kitchen`
 | | train 30k (GW + bilagrid + hollow) | BEA-GS finetune 33k |
 |---|---|---|
 | test PSNR / SSIM / LPIPS (`render.py` + `metrics.py`, 35 views) | 26.82 / 0.922 / 0.082 | 29.99 / 0.937 / 0.083 |
@@ -365,8 +365,8 @@ The 30k GW model scores 26.82, against 32.44 for FastGS. The BEA-GS finetune the
 **Cheapest next experiments:**
 1. Photo-only finetune from the 30k model, ~5 GPU-min on the debug QoS:
    ```bash
-   beags_finetune.py -m output/gw_beags/mip360_kitchen/train --iteration 30000 \
-       --out output/gw_photoft/mip360_kitchen/ft --lambda_sag 0 --lambda_occ 0 --lambda_piv 0
+   beags_finetune.py -m output/recon/gw_beags/mip360_kitchen/train --iteration 30000 \
+       --out output/recon/ablations/gw_photoft/mip360_kitchen/ft --lambda_sag 0 --lambda_occ 0 --lambda_piv 0
    ```
    Then run `render.py` + `metrics.py`. If it reaches ~30 dB, the +3.2 dB is colour re-fit.
 2. Fix the drift in training rather than with a colour correction at eval. A global `color_correct` fit only reaches
@@ -396,7 +396,7 @@ Only the mesh-hole unit test ran. The correct command:
 ```bash
 AF_ROOT=/leonardo_work/IscrC_EditGS/repos/CVPR2027/ArtiFixer/output/recon/kitchen \
   sbatch -J afx_normal_mip360_kitchen slurm/gw_artifixer.sh mip360_kitchen 1 normal \
-  output/gw_beags/mip360_kitchen/train/beags/masks
+  output/recon/gw_beags/mip360_kitchen/train/beags/masks
 ```
 - The 4th argument (masks) is required for `normal`.
 - Without `AF_ROOT`, set `CAPTION` (the caption is `ArtiFixer/output/recon/kitchen/captions/kitchen/caption.h5`).
@@ -514,8 +514,35 @@ sbatch -J gw_mip360_kitchen slurm/gw_scene.sh mip360_kitchen $MIP/kitchen $MM/tr
 mesh. The evals, label renders, hollow metrics, multi-label mesh, `render.py` and `metrics.py` always rerun.
 
 `sbatch slurm/gw_smoke.sh` runs all tests plus a fern smoke on the debug QoS (30 min limit, ~8 min expected).
-**Warning:** it starts with `rm -rf output/smoke/fern`, which deletes the fern Seed2GS, mesh, `export_beags` and render
+**Warning:** it starts with `rm -rf output/smoke_tests/gw/fern`, which deletes the fern Seed2GS, mesh, `export_beags` and render
 outputs above and does not recreate them. Copy them first.
 
 `sbatch` copies the job script at submission. Edits to `slurm/*.sh` therefore do not reach a queued job (resubmit it),
 while edits to Python files do. Logs: `logs/<job name>_<job id>.out`.
+
+## 11. Object editing setup (2026-11-25)
+- 2026-11-25 later: **Omni-3DEdit dropped** (chunks of 10 views disagree; global edits never propagate).
+  **VoxHammer is the object-editing method**: works on kitchen (bucket -> plow, rest bit-exact). Entry point:
+  `HANDOFF_VOXHAMMER.md`. Scene-level editing still open: EditSplat (`EditSplat/`, submodule) under test.
+- 2026-11-26: **global editing with a video model (Wan2.1-VACE).** Code: `gaussian_wrapping/vace_edit.py`, `slurm/vace_{smoke,run}.sh`; results `output/editing/vace/mip360_kitchen/` (keep-keyframe works within a window; long chained orbit drifts; `ref` helps; 14B sharper, 42.5 GB GPU / 70 GB RAM / 27 min per window incl. load). Plan for the anchored loop: `docs/vse/VSE_PLAN.md` (VidSplat for editing). Current state and next steps: `HANDOFF_VSE.md`.
+Methods chosen with the user after a SOTA survey: **Omni-3DEdit** (2D multi-view edit then lift: appearance / add /
+remove, plus a scene-level global-edit test) and **VoxHammer** (native-3D mesh edits on TRELLIS; VS3D later as
+comparison). Both are top-level submodules here, like Pixal3D / TRELLIS (staged, not committed); our code lives in
+each repo's `adaptation/` (see its README). Old paths `CVPR2027/VoxHammer` and `InpaintingPaper/Omni3DEdit` are symlinks.
+- SLURM account for this work: `IscrC_P2R-GS`. Outputs: `output/editing/omni3dedit/<scene>/<mode>`, `output/editing/voxhammer/<scene>/<mode>`; logs in `logs/`.
+- Omni-3DEdit: env `$ENVS/omni3dedit_official` (scratch); add/appearance/remove ckpts in `Omni3DEdit/checkpoints/`.
+- VoxHammer: env `/leonardo_work/IscrC_EditGS/envs_inpaint/voxhammer` (torch 2.4 cu121, xformers, kaolin shim);
+  TRELLIS weights `/leonardo_work/IscrC_EditGS/weights/TRELLIS-{image,text}-large`; mask bug (torch.isin per value)
+  fixed in `voxhammer/edit_pipeline.py` (patch + test in `adaptation/`); FLUX.1-Fill-dev access granted 2026-11-25,
+  cached in `/leonardo_work/IscrC_EditGS/.cache_inpaint/huggingface`; Qwen-Image-Edit stand-in in `adaptation/inpaint_qwen.py`.
+
+## 12. Object completion: TRELLIS + 3D (VoxHammer) arm (2026-11-25)
+- New arm: VoxHammer encodes our label-k object into TRELLIS and re-samples it, keeping the latents of the seen
+  (preserved) voxels; the never-observed mask decides which source voxels lose theirs. Conditioned on a real view
+  unedited. VoxHammer may re-sample all empty space; the splice is what keeps only never-observed voxels: our observed
+  + grey Gaussians, plus TRELLIS Gaussians in never-observed voxels that are not decoded from a preserved voxel and not
+  below the table. Code `VoxHammer/adaptation/complete_object.py`, job `slurm/gw_complete_vh.sh`, docs
+  `VoxHammer/adaptation/README_complete.md`. Kitchen mask on CPU (same set as upstream's own masking): 2,745 unseen
+  TRELLIS voxels; 4,599 of 13,374 source voxels (34.4 %) lose their latents (cell closure); GPU run pending.
+- Open: with an unedited condition and the inverted noise of the meshocc mesh, VoxHammer will likely rebuild GW's
+  guessed underside rather than new geometry; fresh noise in the mask cells would be the next step if that happens.

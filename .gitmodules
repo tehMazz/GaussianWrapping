@@ -13,3 +13,18 @@
 [submodule "submodules/artifixer_gs"]
 	path = submodules/artifixer_gs
 	url = https://github.com/tehMazz/Artifixers-3DGS.git
+[submodule "Pixal3D"]
+	path = Pixal3D
+	url = https://github.com/TencentARC/Pixal3D.git
+[submodule "TRELLIS"]
+	path = TRELLIS
+	url = https://github.com/microsoft/TRELLIS.git
+[submodule "VoxHammer"]
+	path = VoxHammer
+	url = https://github.com/Nelipot-Lee/VoxHammer.git
+[submodule "Omni3DEdit"]
+	path = Omni3DEdit
+	url = https://github.com/mt-cly/Omni3DEdit.git
+[submodule "EditSplat"]
+	path = EditSplat
+	url = https://github.com/kuai-lab/cvpr25_EditSplat.git

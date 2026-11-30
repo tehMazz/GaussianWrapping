@@ -1,7 +1,7 @@
 """Side-by-side videos from render_path_gw.py / render_path_pgsr.py / render_path_mesh.py frame folders. CPU only.
 
-    python gaussian_wrapping/compose_videos.py --out output/compare/<scene> \
-        --method "GW today=output/gw_today/<scene>/video" --method "PGSR=output/pgsr/<scene>/video" [--fps 30]
+    python gaussian_wrapping/compose_videos.py --out output/figures/compare/<scene> \
+        --method "GW today=output/recon/gw_today/<scene>/video" --method "PGSR=output/recon/pgsr/<scene>/video" [--fps 30]
 
 Each method folder holds rgb/, depth/ (float16 .npy), normal/ and mesh/ with frames %05d. Writes, in --out:
     <slug>.mp4      one row per method: RGB | depth | normal | mesh (columns missing for a method are left grey)

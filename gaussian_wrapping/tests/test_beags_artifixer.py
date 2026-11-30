@@ -86,7 +86,7 @@ CENTRES = {f"{s}.png": np.array([np.cos(i), 0.3 * i, np.sin(i) + 0.1 * i * i]) f
 
 
 def make_scene(tmp, n=500, label=2, images="images_2", camera=None):
-    """GW BEA-GS-like model output/gw_beags/SCN/beags (cfg_args, iteration_33000 PLY + labels) on a COLMAP dir;
+    """GW BEA-GS-like model output/recon/gw_beags/SCN/beags (cfg_args, iteration_33000 PLY + labels) on a COLMAP dir;
     camera = "<MODEL> <params>" writes sparse/0/cameras.txt (default: no cameras file)."""
     colmap = tmp / "data" / "SCN"
     (colmap / images).mkdir(parents=True)
@@ -300,7 +300,7 @@ def test_vanilla_default_out_is_flat(tmp_path, monkeypatch, variant):
     model, _, labels, _ = make_scene(tmp_path)
     monkeypatch.setattr(bax, "ROOT_DIR", str(tmp_path / "repo"))
     bax.main(["-m", str(model), "--label", "1", "--variant", variant])
-    out = tmp_path / "repo" / "output" / "artifixer" / "SCN" / variant   # <scene> of output/gw_beags/SCN/beags
+    out = tmp_path / "repo" / "output" / "recon" / "artifixer" / "SCN" / variant   # <scene> of output/recon/gw_beags/SCN/beags
     env = read_env(out / "env.sh")
     assert set(env) >= {"PLY", "COLMAP", "IMAGES", "OBJECT_MASK", "EPS2D", "TRAIN_CMD"} and "MASK_DIR" not in env
     assert env["TRAJ_MODE"] == variant[len("vanilla_"):] and "MODE" not in env and "HOLE_MODE" not in env

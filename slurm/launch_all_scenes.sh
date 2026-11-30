@@ -47,9 +47,9 @@ while IFS=$'\t' read -r name scene masks gt args; do
     n=$((n + 1))
     # shellcheck disable=SC2086
     if [ "${SUBMIT:-0}" = 1 ]; then
-        MESH=$MESH sbatch -J "gw_$name" slurm/gw_scene.sh "$name" "$scene" "$masks" "$gt" $args
+        MESH=$MESH sbatch -A "${ACCOUNT:-IscrC_P2R-GS}" -J "gw_$name" slurm/gw_scene.sh "$name" "$scene" "$masks" "$gt" $args
     else
-        echo "MESH=$MESH sbatch -J gw_$name slurm/gw_scene.sh $name $scene $masks $gt $args"
+        echo "MESH=$MESH sbatch -A ${ACCOUNT:-IscrC_P2R-GS} -J gw_$name slurm/gw_scene.sh $name $scene $masks $gt $args"
     fi
 done <<< "$rows"
 

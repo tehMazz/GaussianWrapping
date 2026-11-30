@@ -1,0 +1,19 @@
+{
+  "_doc": "mip360_bonsai (Mip-NeRF 360, label 1, LEGO-style bonsai with pink blossoms in a black rectangular pot) edits for adaptation/kitchen_edit.sbatch. Same fields as edits/kitchen.json. The foliage is lacy, so only the pot is edited: appearance-only recolour (keep_shape). The box covers the pot from just below its feet to just above its rim (N z -0.42..-0.215); the trunk base and the pebbles inside the pot are also in the box and the prompt asks to keep them unchanged. qwen_mask_hint none (2026-11-27): the grey-hint run failed fit2d (Qwen filled the whole box silhouette).",
+  "default": "blue_pot",
+  "source_text": "a bonsai tree with pink blossoms in a black rectangular pot",
+  "presets": {
+    "blue_pot": {
+      "box": "adaptation/boxes/mip360_bonsai_blue_pot.json",
+      "prompt": "the same rectangular bonsai pot with the same shape and the same feet, now made of glossy deep cobalt blue glazed ceramic; keep the tree trunk and the pebbles inside the pot exactly unchanged",
+      "clip_text": "a bonsai tree with pink blossoms in a glossy cobalt blue glazed ceramic pot",
+      "mask2d": "box",
+      "mask2d_dilate": 8,
+      "take_new_outside": false,
+      "new_dilate": 1,
+      "seed": 0,
+      "keep_shape": true,
+      "qwen_mask_hint": "none"
+    }
+  }
+}

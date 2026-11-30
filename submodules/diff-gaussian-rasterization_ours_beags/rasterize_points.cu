@@ -112,10 +112,10 @@ RasterizeGaussiansCUDA(
         labels.sag             = sag.data_ptr<float>();
         labels.votes           = votes.data_ptr<float>();
     }
-    // GAVIS visibility: vis (P, 3) float32 zeros, filled in place; empty = off (see labels.h)
+    // GAVIS visibility + blend mass: vis (P, 5) float32 zeros, filled in place; empty = off (see labels.h)
     if (vis.numel() > 0) {
         TORCH_CHECK(vis.dtype() == torch::kFloat32 && vis.is_contiguous() && vis.is_cuda(), "vis must be contiguous float32 CUDA");
-        TORCH_CHECK(vis.numel() == 4 * (int64_t)P, "vis must be (P, 4)");
+        TORCH_CHECK(vis.numel() == 5 * (int64_t)P, "vis must be (P, 5)");  // kernels write 5 per Gaussian
         labels.vis = vis.data_ptr<float>();
     }
 

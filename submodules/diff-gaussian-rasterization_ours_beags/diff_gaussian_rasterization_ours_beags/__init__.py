@@ -346,7 +346,7 @@ class GaussianRasterizer(nn.Module):
         BEA-GS labels: gaussian_labels int [P], pixel_labels int [H, W] (-1 = unlabeled), num_labels L.
         sag (1, H, W): sum of alpha * T over Gaussians whose label != pixel label (differentiable).
         votes (P, L): sum of alpha * T over pixels with label l (no grad). Both empty without labels.
-        vis: optional (P, 3) float32 CUDA zeros, filled in place (no grad; GAVIS visibility, independent of labels):
+        vis: optional (P, 5) float32 CUDA zeros, filled in place (no grad; GAVIS visibility, independent of labels):
         sum of T in front of each Gaussian over the pixels it covers, the pixel count, the footprint area in pixels.
         """
 

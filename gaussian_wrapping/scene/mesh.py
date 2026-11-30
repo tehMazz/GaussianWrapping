@@ -1311,9 +1311,14 @@ class ScalableMeshRenderer(torch.nn.Module):
         # Reducing the number of faces is necessary to avoid errors when running dr.interpolate and dr.antialias
         if True:
             filtered_face_idx, filtered_pix_to_face = fragments.pix_to_face.unique(return_inverse=True)
-            filtered_face_idx = filtered_face_idx[1:]
+            if filtered_face_idx.numel() > 0 and filtered_face_idx[0] == -1:  # drop the background entry (-1)
+                filtered_face_idx = filtered_face_idx[1:]
+                filtered_pix_to_face = filtered_pix_to_face - 1  # background -> -1, faces -> 0..
+            if filtered_face_idx.numel() == 0:
+                # Faces in the frustum but none rasterized (e.g. all behind the near plane): nvdiffrast needs >= 1
+                # face, so keep face 0. pix_to_face is -1 everywhere, so no pixel uses it and the view is background.
+                filtered_face_idx = torch.zeros(1, dtype=torch.long, device=mesh.faces.device)
             filtered_faces = mesh.faces[filtered_face_idx]
-            filtered_pix_to_face = filtered_pix_to_face - 1
             mesh = Meshes(verts=mesh.verts, faces=filtered_faces, verts_colors=mesh.verts_colors)
             fragments.pix_to_face = filtered_pix_to_face
         

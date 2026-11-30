@@ -1,0 +1,46 @@
+--- a/gaussian_wrapping/vace_edit.py
++++ b/gaussian_wrapping/vace_edit.py
+@@ -36,6 +36,10 @@
+                <VACE dir> --prompt "..." [--hole grey|depth] [--out <dir>] [--no_reference] [--steps 30] [--cfg 5.0]
+     Several --request: the pipe loads once and runs them in order (VSE S3 fan: H- and U); a request whose out_dir
+     has stats.json is skipped unless --force.
++    VSE v2 hooks (docs/vse/vse_v2_plan.md V1-V5; defaults = the run above, byte-identical): --pin x0 [--pin_cells
++    mask|group --pin_erode 1 --pin_release_sigma 0.0], --mask_mode group, --init_sigma 0.923, --scheduler euler, and
++    the request extras offset / disparity_range (V4) route the window through vace_probe.run_arm (same pipe
++    call + beags/vace_hooks.py, more stats). Only `pixels` imports vace_probe (flags and hooks).
+     video = M * hole + (1 - M) * rgb per pixel, mask = M, reference_images = [keyframe]. Hole content: grey (128,
+     default) or the teacher disparity image (as `window`'s control, percentiles over the arc's depth files). Writes
+     <out>/frames/%05d.png (raw VACE), <out>/input/%05d.png (the conditioning video), <out>/grid.jpg (5 frames x [input,
+@@ -218,6 +222,9 @@
+     vae = AutoencoderKLWan.from_pretrained(a.model, subfolder="vae", torch_dtype=torch.float32)
+     pipe = WanVACEPipeline.from_pretrained(a.model, vae=vae, torch_dtype=torch.bfloat16)
+     pipe.scheduler = UniPCMultistepScheduler.from_config(pipe.scheduler.config, flow_shift=a.flow_shift)
++    if getattr(a, "scheduler", "unipc") == "euler":                   # VSE v2 fallback sampler (vace_probe.py)
++        from vace_probe import euler_scheduler
++        pipe.scheduler = euler_scheduler(a.flow_shift)
+     if a.offload:
+         pipe.enable_model_cpu_offload()
+     else:
+@@ -407,6 +414,9 @@
+     from beags.vse_masks import read_request
+     req = read_request(request, "vace")
+     out_dir = out or req["out_dir"]
++    from vace_probe import hooks_requested, run_arm
++    if hooks_requested(a, req):                       # VSE v2 hooks: the same pipe call + beags/vace_hooks.py
++        return run_arm(pipe, a, request, "pixels", out_dir, load_s=load_s, batched=batched)
+     hole = a.hole or req["hole"]
+     W, H, n = req["width"], req["height"], req["frames"]
+     rgb, mask, holes, video = pixel_inputs(req, hole)
+@@ -527,7 +537,11 @@
+     p.add_argument("--flow_shift", type=float, default=3.0)
+     p.add_argument("--seed", type=int, default=0)
+     p.add_argument("--offload", action="store_true")
+-    a = ap.parse_args()
++    import sys
++    if sys.argv[1:2] == ["pixels"]:                   # VSE v2 hook flags, pixels only: keyframe / qwen / window /
++        from vace_probe import add_hook_args          # orbit never import vace_probe or beags/vace_hooks.py
++        add_hook_args(p)                              # --pin, --pin_cells, --pin_erode, --pin_release_sigma,
++    a = ap.parse_args()                               # --mask_mode, --g_dilate, --init_sigma, --scheduler
+     {"keyframe": cmd_keyframe, "window": cmd_window, "orbit": cmd_orbit, "pixels": cmd_pixels,
+      "qwen": cmd_qwen}[a.cmd](a)
+ 

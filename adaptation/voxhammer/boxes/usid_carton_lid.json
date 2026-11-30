@@ -1,0 +1,6 @@
+{
+  "frame": "N",
+  "note": "usid_carton (360-USID, label 1) lid. Carton in N (p2-p98 of the prep mesh, output/voxhammer/usid_carton/roundtrip): x -0.25..0.32, y -0.35..0.50, lid at z ~0.265 (the cube scale includes a floor scrap at z ~-0.25). Box = footprint + 0.04, from z 0.20 (just under the lid) to 0.48. Flaps are ~0.29 long, so they can only open ~30-40 deg inside the cube.",
+  "lo": [-0.29, -0.39, 0.20],
+  "hi": [0.36, 0.5, 0.48]
+}

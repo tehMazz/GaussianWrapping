@@ -20,9 +20,9 @@
 # the input's.
 set -euo pipefail
 NAME=${1:-mip360_kitchen}; shift $(( $# > 0 ? 1 : 0 ))
-METHOD=${METHOD:-gw_photoft}
+METHOD=${METHOD:-recon/ablations/gw_photoft}
 source slurm/common.sh
-SRC_METHOD=${SRC_METHOD:-gw_beags}
+SRC_METHOD=${SRC_METHOD:-recon/gw_beags}
 M=output/$SRC_METHOD/$NAME/train
 O=$(model_dir "$NAME" ft)
 set -x

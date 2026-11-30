@@ -242,3 +242,19 @@ nvdiffrast
 !HANDOFF_BAKERH.md
 !CLAUDE.md
 !scripts/bakerh/stages/*.sh
+
+# ==== 2026-11-30: un-hide deliverables the blanket *.md / *.sh rules above were eating ====
+# (later rules win, so these negations must stay at the end of the file)
+!/*.md
+!docs/**/*.md
+!slurm/steps/*.sh
+!adaptation/**/*.sh
+!adaptation/**/*.md
+
+# ==== never commit: build artifacts, machine-specific links, generated pages ====
+*.so.stock
+docs/*/page/
+docs/*/figs/
+gaussian_wrapping/completion/pixal3d_pipeline/ckpts
+adaptation/*/third_party/
+adaptation/*/logs/

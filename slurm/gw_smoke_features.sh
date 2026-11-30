@@ -10,17 +10,17 @@
 #SBATCH --gres=gpu:1
 #SBATCH --mem=64G
 #SBATCH --output=logs/%x_%j.out
-# GPU smoke of the 2026-10-29 additions on the existing LLFF fern smoke models (output/smoke/fern/{train,beags}, from
+# GPU smoke of the 2026-10-29 additions on the existing LLFF fern smoke models (output/smoke_tests/gw/fern/{train,beags}, from
 # slurm/gw_smoke.sh; nothing there is deleted). Every step runs even when an earlier one fails; a summary closes the log.
 #   grid      train.py 2000 its -r 8 with --bilagrid_identity_weight / _mean_weight / _until / --lambda_raw (+ confidence)
 #   gsplat    export_3dgs_ply.py --check through the gsplat env (GS_RENDER_PY) -> fern_features/export/gsplat_check.json
 #   conf      beags/confidence_map.py on the beags model (trained with --confidence)
-#   mesh      slurm/gw_mesh.sh --remove 1: contact-patch hole -> output/smoke/fern/mesh (old one kept as mesh_prev/)
+#   mesh      slurm/gw_mesh.sh --remove 1: contact-patch hole -> output/smoke_tests/gw/fern/mesh (old one kept as mesh_prev/)
 #   seed2gs   seed2gs.py "fern plant" + seed2gs_eval.py vs GT and the BEA-GS labels
 #   artifixer slurm/gw_artifixer.sh STAGES=prepare+removal+split (no diffusion), HOLE_MODE=mesh, CONF_THRESH=0.5
 # Usage (from repo root): sbatch slurm/gw_smoke_features.sh [steps, default all]   e.g. sbatch ... "gsplat seed2gs"
 #   CHECK_ARGS: extra export_3dgs_ply.py flags of the gsplat step (e.g. --keep_check_views)
-# Outputs: output/smoke/fern_features/{grid,export,confidence,seed2gs}, output/smoke/fern/mesh, output/artifixer/fern/normal.
+# Outputs: output/smoke_tests/gw/fern_features/{grid,export,confidence,seed2gs}, output/smoke_tests/gw/fern/mesh, output/recon/artifixer/fern/normal.
 # The GPU pytest run is separate: slurm/gw_tests.sh.
 set -uo pipefail
 source slurm/common.sh
@@ -28,7 +28,7 @@ STEPS=${1:-"grid gsplat conf mesh seed2gs artifixer"}
 G=/leonardo_work/IscrC_EditGS/gabri/datasets/nerf_llff_data_original/masks
 SRC=/leonardo_work/IscrC_EditGS/repos/CVPR2027/InpaintingPaper/BEA-GS_FSplat/data/llff/fern
 GT=$G/gt_masks/fern/masks
-F=output/smoke/fern; O=output/smoke/fern_features
+F=output/smoke_tests/gw/fern; O=output/smoke_tests/gw/fern_features
 T=$F/train; B=$F/beags
 mkdir -p "$O"
 declare -A RC
@@ -68,10 +68,10 @@ s_seed2gs() {
   cat "$O/seed2gs/fern_plant/seed2gs_eval.json" | head -40
 }
 s_artifixer() {
-  METHOD=smoke FT_ITER=2300 FALLBACK_MASKS=$G/training/sam2/fern/masks HOLE_MODE=mesh CONF_THRESH=0.5 STAGES=prepare+removal+split METRIC_SCALE=1 \
+  METHOD=smoke_tests/gw FT_ITER=2300 FALLBACK_MASKS=$G/training/sam2/fern/masks HOLE_MODE=mesh CONF_THRESH=0.5 STAGES=prepare+removal+split METRIC_SCALE=1 \
     CAPTION="A fern plant in front of a wall, photographed outdoors." AF_ROOT=/nonexistent \
     bash slurm/gw_artifixer.sh fern 1 normal "$T/beags/masks"
-  cat output/artifixer/fern/normal/inputs.json | head -60
+  cat output/recon/artifixer/fern/normal/inputs.json | head -60
 }
 for s in grid gsplat conf mesh seed2gs artifixer; do step "$s" "s_$s"; done
 

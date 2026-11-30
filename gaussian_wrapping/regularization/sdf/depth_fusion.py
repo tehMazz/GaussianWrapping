@@ -549,6 +549,8 @@ def evaluate_mesh_occupancy(
     
     for cam_id, view in enumerate(tqdm(views, desc=f"Computing occupancy from mesh")):
         faces_mask = is_in_view_frustum(mesh.verts, view)[mesh.faces].any(axis=1)
+        if not bool(faces_mask.any()):  # no face in this view: nothing to integrate (the renderer needs >= 1 face)
+            continue
         render_pkg = mesh_renderer(
             Meshes(verts=mesh.verts, faces=mesh.faces[faces_mask]),
             cam_idx=cam_id,
@@ -622,6 +624,8 @@ def evaluate_mesh_colors(
     
     for cam_id, view in enumerate(tqdm(views, desc=f"Computing vertex colors")):
         faces_mask = is_in_view_frustum(mesh.verts, view)[mesh.faces].any(axis=1)
+        if not bool(faces_mask.any()):  # no face in this view: nothing to integrate (the renderer needs >= 1 face)
+            continue
         render_pkg = mesh_renderer(
             Meshes(verts=mesh.verts, faces=mesh.faces[faces_mask]),
             cam_idx=cam_id,

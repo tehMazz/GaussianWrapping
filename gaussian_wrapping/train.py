@@ -18,6 +18,7 @@ from fused_ssim import fused_ssim
 from gaussian_renderer import network_gui
 from gaussian_renderer import render_imp
 from scene import Scene, GaussianModel
+from scene.gaussian_model import current_budget   # --budget_cap ramp (None when the cap is 0)
 from utils.general_utils import safe_state
 import uuid
 from tqdm import tqdm
@@ -221,6 +222,7 @@ def training(
             raise ValueError("gs-atoms (--optimizer_type / --opa_decay / --prune_contrib) needs --rasterizer ours: "
                              f"the per-Gaussian vis buffer does not exist under {args.rasterizer!r}.")
         from atoms import cover_signal as atoms_cover_signal
+        from atoms import decay_opacity_ as atoms_decay_opacity_   # B6, --opa_decay < 1
         if opt.prune_contrib:
             from atoms import EpochPrune
             n_cams = len(scene.getTrainCameras())
@@ -392,7 +394,7 @@ def training(
             viewpoint_cam, gaussians, pipe, bg,
             require_coord=False,
             require_depth=render_depth_in_forward_pass,
-            vis=need_vis,
+            **({"vis": True} if need_vis else {}),   # render_radegs has no vis argument
         )
         # gs-atoms gate + cover signal, read once and reused by the step, the decay and EpochPrune (B3).
         # vis[:, 0] is the summed transmittance in front of each Gaussian, so vis[:, 0] > 0 is exactly
@@ -747,7 +749,9 @@ def training(
                 # decay_opacity_ does logit(sigmoid(raw) * factor) in place on gated rows only. Safe under
                 # the 3D Mip filter, whose coefficient depends only on scaling and filter_3D, but WRONG
                 # under --use_unbounded_opacity, where the opacity activation is exp rather than sigmoid.
-                if opt.opa_decay < 1.0 and atom_gate is not None:
+                # atom_gate is this step's render, so it is stale once densify/prune/hollow changed the rows:
+                # skip the decay on that step (one step in densification_interval).
+                if opt.opa_decay < 1.0 and atom_gate is not None and not gaussians_have_changed:
                     if gaussians.use_unbounded_opacity:
                         raise ValueError("--opa_decay assumes a sigmoid opacity activation and cannot be "
                                          "combined with --use_unbounded_opacity.")
@@ -756,10 +760,32 @@ def training(
             # ---gs-atoms B7: the per-epoch contribution prune---
             # Placed after densification so the row count is settled. Rows whose blend mass stayed below
             # contrib_min for a whole epoch die; newborns are exempt for their first window.
-            if epoch_prune is not None and atom_contrib is not None:
+            # On a step that changed the rows the render's contrib/gate no longer line up (EpochPrune already
+            # followed the change via keep/grow), so that step is not counted.
+            if epoch_prune is not None and atom_contrib is not None and not gaussians_have_changed:
                 epoch_prune.update(atom_contrib, atom_gate)
-                if epoch_prune.due() and iteration <= epoch_prune_until and not gaussians_have_changed:
-                    dead = epoch_prune.rule()
+                if os.environ.get("ATOMS_DEBUG") and iteration % 25 == 0:   # 2026-11-26 diagnosis of the B7 collapse
+                    print(f"[atoms-debug] it {iteration} N {atom_gate.numel()} gate {int(atom_gate.sum())} "
+                          f"contrib>=0.01 {int((atom_contrib >= 0.01).sum())} radii>0 {int((radii > 0).sum())} "
+                          f"window steps {epoch_prune.steps} touched {int(epoch_prune.touched.sum())} "
+                          f"mass_max>=0.01 {int((epoch_prune.mass_max >= 0.01).sum())} "
+                          f"opa_raw_med {gaussians.get_opacity.median().item():.4f} "
+                          f"opa_filt_med {gaussians.get_opacity_with_3D_filter.median().item():.4f} "
+                          f"scale_max_med {gaussians.get_scaling.max(dim=1).values.median().item():.4f}")
+                if epoch_prune.due() and not gaussians_have_changed:
+                    # Early in training a few large opaque Gaussians end the blend in front of almost every row, so
+                    # "untouched for a window" there means occluded, not useless (2026-11-26 smoke_gsa: 38,722 of
+                    # 38,760 pruned at it 500). --epoch_prune_from_iter / --epoch_prune_max_frac guard against it.
+                    dead = None
+                    if opt.epoch_prune_from_iter <= iteration <= epoch_prune_until:
+                        dead = epoch_prune.rule()
+                        n_max = int(opt.epoch_prune_max_frac * dead.numel())
+                        if opt.epoch_prune_max_frac < 1.0 and int(dead.sum()) > n_max:
+                            score = torch.where(dead, epoch_prune.mass_max, torch.full_like(epoch_prune.mass_max, float("inf")))
+                            capped = torch.zeros_like(dead)
+                            capped[torch.topk(score, n_max, largest=False).indices] = True
+                            print(f"[epoch-prune] capped at {opt.epoch_prune_max_frac:.0%}: {n_max:,} of {int(dead.sum()):,} rows")
+                            dead = capped
                     if dead is not None and bool(dead.any()):
                         gaussians.prune_points(dead)
                         gaussians_have_changed = True

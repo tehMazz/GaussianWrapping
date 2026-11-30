@@ -1,10 +1,11 @@
 """BEA-GS per-label renders, to check the labels by eye.
 
-    python gaussian_wrapping/beags_render_labels.py -m <model> [--iteration N] [--n_views 8] [--out <dir>]
+    python gaussian_wrapping/beags_render_labels.py -m <model> [--iteration N] [--n_views 8] [--remove k ...] [--out <dir>]
 
 On --n_views cameras spread evenly over test + train, renders the full model and each label alone (white bg):
-    <out>/full/<view>.png, <out>/label_<k>/<view>.png
-    <out>/grid/<view>.png    GT | full | label_0 | label_1 | ...
+    <out>/gt/<view>.png, <out>/full/<view>.png, <out>/label_<k>/<view>.png
+    <out>/without_<k>/<view>.png   every Gaussian except label k (the scene after removing k), per --remove k
+    <out>/grid/<view>.png    GT | full | label_0 | label_1 | ... | without_<k> ...
     <out>/grid_all.jpg       every grid stacked, half resolution
 Default <out>: <model>/../renders_labels_<it> (flat layout, next to the model dir).
 """
@@ -29,6 +30,8 @@ from gaussian_renderer.beags_api import render_labels
 def add_args(parser):
     parser.add_argument("--n_views", default=8, type=int)
     parser.add_argument("--out", default=None, type=str)
+    parser.add_argument("--remove", type=int, nargs="*", default=[],
+                        help="also render the scene without label k (every other Gaussian, never-hit ones included)")
 
 
 @torch.no_grad()
@@ -45,11 +48,13 @@ def main():
 
     white = torch.ones(3, device="cuda")
     masks = [("full", None)] + [(f"label_{k}", gaussians.labels == k) for k in range(num_labels)]
-    for name, _ in masks + [("grid", None)]:
+    masks += [(f"without_{k}", gaussians.labels != k) for k in args.remove]
+    for name, _ in masks + [("grid", None), ("gt", None)]:
         os.makedirs(os.path.join(out_dir, name), exist_ok=True)
     grids = []
     for cam in cams:
         row = [cam.original_image[:3].cuda()]
+        torchvision.utils.save_image(row[0], os.path.join(out_dir, "gt", f"{cam.image_name}.png"))
         for name, mask in masks:
             img = render_labels(cam, gaussians, pipe, white, mask=mask)["render"].clamp(0, 1)
             torchvision.utils.save_image(img, os.path.join(out_dir, name, f"{cam.image_name}.png"))

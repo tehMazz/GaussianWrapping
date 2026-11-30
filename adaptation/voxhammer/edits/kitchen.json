@@ -1,0 +1,59 @@
+{
+  "_doc": "Kitchen bulldozer local shape edits for adaptation/kitchen_edit.sbatch (EDIT=<name>). box: path relative to the VoxHammer repo root (any scene_object.py box JSON, COLMAP or N frame). prompt: FLUX.1-Fill / Qwen prompt for the 2D edit at the conditioning camera. clip_text / source_text: CLIP prompts for the edited / original object. mask2d: box | voxels | union (2D mask at the conditioning camera), mask2d_dilate in px (1024 px image). take_new_outside: splice also takes edited Gaussians outside the box that lie in voxels with no source geometry (new_dilate voxels of slack). seed: torch seed of run_edit.py (FLUX uses its own fixed seed 0). Optional, read by kitchen_edit.sbatch only: keep_shape (true = appearance-only edit, the fit2d gate fails it if the silhouette in the box changes), qwen_template (inpaint_qwen.py --template, {prompt} placeholder).",
+  "default": "plow",
+  "source_text": "a yellow LEGO bulldozer",
+  "presets": {
+    "plow": {
+      "box": "adaptation/boxes/kitchen_bucket.json",
+      "prompt": "a wide flat snow plow blade",
+      "clip_text": "a yellow LEGO bulldozer with a wide flat snow plow blade",
+      "mask2d": "box",
+      "mask2d_dilate": 8,
+      "take_new_outside": false,
+      "new_dilate": 1,
+      "seed": 0
+    },
+    "claw": {
+      "box": "adaptation/boxes/kitchen_bucket.json",
+      "prompt": "a large mechanical claw grabber",
+      "clip_text": "a yellow LEGO bulldozer with a large mechanical claw grabber",
+      "mask2d": "box",
+      "mask2d_dilate": 8,
+      "take_new_outside": false,
+      "new_dilate": 1,
+      "seed": 0
+    },
+    "roof": {
+      "box": "adaptation/boxes/kitchen_roof.json",
+      "prompt": "a flat yellow LEGO roof over the cab with a large orange rotating warning beacon on top",
+      "clip_text": "a yellow LEGO bulldozer with a roof and a large orange warning beacon on top",
+      "mask2d": "box",
+      "mask2d_dilate": 8,
+      "take_new_outside": false,
+      "new_dilate": 1,
+      "seed": 0
+    },
+    "red_bucket": {
+      "box": "adaptation/boxes/kitchen_bucket.json",
+      "prompt": "the same bucket with the same shape, painted bright red",
+      "clip_text": "a yellow LEGO bulldozer with a bright red bucket",
+      "mask2d": "box",
+      "mask2d_dilate": 8,
+      "take_new_outside": false,
+      "new_dilate": 1,
+      "seed": 0,
+      "keep_shape": true
+    },
+    "plow_margin": {
+      "box": "adaptation/boxes/kitchen_bucket.json",
+      "prompt": "a wide flat snow plow blade",
+      "clip_text": "a yellow LEGO bulldozer with a wide flat snow plow blade",
+      "mask2d": "box",
+      "mask2d_dilate": 8,
+      "take_new_outside": false,
+      "new_dilate": 1,
+      "seed": 0,
+      "qwen_template": "Fill the flat grey area with {prompt}, matching the style, lighting, materials and viewpoint of the rest of the image. Make the new part clearly smaller than the grey area: keep all of it well inside the grey area, with a margin of plain white background between the part and every edge of the grey area, and paint the rest of the grey area as plain white background. Keep everything outside the grey area exactly unchanged."
+    }
+  }
+}

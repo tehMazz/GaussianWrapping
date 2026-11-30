@@ -1,0 +1,6 @@
+{
+  "frame": "N",
+  "note": "3dovs_bench (label 3, cat toy lying on its back). Cat in N (p2-p98 of the prep mesh): x -0.35..0.13, y -0.45..0.45 (long axis = y, cube scale set by y), z -0.23..0.21. Head at -y (y -0.5..-0.1, crown points along -y into the cube face, so no room for a hat). Raised hind leg at +y: paw tip x -0.04..0.07, y 0.25..0.34, z up to 0.28, clearly visible at the top right of the conditioning view (az -45, el 15). Box = upper shin + paw (from z 0.17) plus 0.2 of free space above the paw for a small ball, z top 0.48.",
+  "lo": [-0.12, 0.16, 0.17],
+  "hi": [0.18, 0.44, 0.48]
+}

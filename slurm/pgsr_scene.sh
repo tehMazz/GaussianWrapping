@@ -12,23 +12,23 @@
 #SBATCH --output=logs/%x_%j.out
 # PGSR (repos/PGSR @ de24f1a, untouched) on one scene, settings matched to our GW runs, for the GW-vs-PGSR comparison.
 #   sbatch [--qos=boost_qos_dbg --time=00:30:00] slurm/pgsr_scene.sh <scene> [smoke]
-#   scene: spinnerf_7 | mip360_kitchen. Data: output/pgsr/_data/<scene> (symlinks, PGSR reads sparse/ not sparse/0).
-# Steps: (build diff-plane-rasterization in place into output/pgsr/_build if missing) -> train.py 30k (PGSR's Mip-NeRF 360
+#   scene: spinnerf_7 | mip360_kitchen. Data: output/recon/pgsr/_data/<scene> (symlinks, PGSR reads sparse/ not sparse/0).
+# Steps: (build diff-plane-rasterization in place into output/recon/pgsr/_build if missing) -> train.py 30k (PGSR's Mip-NeRF 360
 # recipe: --densify_abs_grad_threshold 0.0002; -r 4 = the GW training size; spinnerf: multiview neighbour distances
 # scaled like GW's relative ones) -> render_pgsr.py (PGSR render.py with float TSDF depth: test renders + TSDF mesh)
 # -> GW metrics.py on the test renders -> camera-path frames (rgb / depth / normal) + mesh frames for the videos.
 # The video uses the RAW TSDF mesh (tsdf_fusion.ply): GW's mesh is not cluster-filtered either, so neither is cleaned.
 # kitchen max_depth 10 (PGSR README value; 6 would cut the room walls that GW's mesh keeps).
-# smoke: debug-sized (1000 its at -r 8, multiview from 300, 10 path frames) into output/pgsr_smoke/<scene>.
-# Outputs: output/pgsr/<scene>/train (model, test/, mesh/tsdf_fusion_post.ply, results.json), output/pgsr/<scene>/video
+# smoke: debug-sized (1000 its at -r 8, multiview from 300, 10 path frames) into output/recon/pgsr_smoke/<scene>.
+# Outputs: output/recon/pgsr/<scene>/train (model, test/, mesh/tsdf_fusion_post.ply, results.json), output/recon/pgsr/<scene>/video
 set -euo pipefail
 S=${1:?scene}; MODE=${2:-full}
 source slurm/common.sh
 PG=/leonardo_work/IscrC_EditGS/repos/PGSR
-BUILD=$ROOT/output/pgsr/_build/diff-plane-rasterization
-DATA=$ROOT/output/pgsr/_data/$S
-PATHJ=$ROOT/output/compare/$S/path.json
-if [ "$MODE" = smoke ]; then O=$ROOT/output/pgsr_smoke/$S; else O=$ROOT/output/pgsr/$S; fi
+BUILD=$ROOT/output/recon/pgsr/_build/diff-plane-rasterization
+DATA=$ROOT/output/recon/pgsr/_data/$S
+PATHJ=$ROOT/output/figures/compare/$S/path.json
+if [ "$MODE" = smoke ]; then O=$ROOT/output/recon/pgsr_smoke/$S; else O=$ROOT/output/recon/pgsr/$S; fi
 M=$O/train
 if ! ls "$BUILD"/diff_plane_rasterization/_C*.so > /dev/null 2>&1; then
   [ "$MODE" = smoke ] || { echo "diff-plane-rasterization not built: run the smoke first" >&2; exit 1; }

@@ -19,7 +19,7 @@ Per prompt:
    A prompt SAM3 does not find (or whose seed is empty) writes <out>/seed2gs_failed.json instead and removes the
    previous labels.pt / seed2gs.json / seed2gs_eval.json, so done markers (seed2gs.json, labels.pt) and
    seed2gs_eval.py never take a stale result for current; the run exits non-zero after the other prompts.
-Default --out: <out_root>/<prompt slug>, --out_root output/seed2gs/<scene dir name>; --out only with one prompt.
+Default --out: <out_root>/<prompt slug>, --out_root output/recon/seed2gs/<scene dir name>; --out only with one prompt.
 beags_prepare.py --masks <out>/masks runs unchanged on the result.
 
 Speed (fern smoke: 175 s, of which ~110 s SAM3 import + load and 42 s the first SAM3 call; tracking 48 frames ~5 s):
@@ -235,7 +235,7 @@ def seed2gs(args, dataset, pipe, sam=None):
     t0 = time.time()
     prompts = args.prompt
     outs = out_dirs(prompts, args.out, args.out_root or os.path.join(
-        ROOT_DIR, "output", "seed2gs", os.path.basename(os.path.normpath(dataset.source_path))))
+        ROOT_DIR, "output", "recon", "seed2gs", os.path.basename(os.path.normpath(dataset.source_path))))
     for p, o in zip(prompts, outs):
         print(f"[seed2gs] '{p}' -> {o}")
     sam = sam or worker_from_argv()  # usually spawned at import time, so it loads while the scene loads
@@ -314,7 +314,7 @@ if __name__ == "__main__":
     parser.add_argument("--ref_view", default=None, type=str, help="training camera image name or index (default: first)")
     parser.add_argument("--out", default=None, type=str, help="output dir (one prompt only)")
     parser.add_argument("--out_root", default=None, type=str,
-                        help="per-prompt dirs <out_root>/<prompt slug>; default output/seed2gs/<scene dir name>")
+                        help="per-prompt dirs <out_root>/<prompt slug>; default output/recon/seed2gs/<scene dir name>")
     parser.add_argument("--n_views", default=24, type=int, help="views per orbit (flat and spiral)")
     parser.add_argument("--spiral_deg", default=30.0, type=float, help="elevation the spiral gains over its turn")
     parser.add_argument("--track_side", default=1008, type=int,

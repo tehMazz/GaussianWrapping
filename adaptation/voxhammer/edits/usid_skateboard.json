@@ -1,0 +1,18 @@
+{
+  "_doc": "usid_skateboard (360-USID, label 1, upside-down skateboard, wheels up, cameras cover the top side only) edits for adaptation/kitchen_edit.sbatch. Same fields as edits/kitchen.json. One box covers both trucks + wheels (z 0.045..0.20 in N, deck top at z ~0.03), so at the conditioning view the 2D box mask also covers the middle of the deck: the qwen_template asks Qwen to repaint the deck there unchanged and to keep the bigger wheels inside the grey area. The deck itself is outside the 3D box and is kept by the splice. qwen_mask_hint none (2026-11-27): with the grey hint Qwen flipped the board and hid the wheels.",
+  "default": "big_wheels",
+  "source_text": "an upside-down skateboard with red trucks and small beige wheels",
+  "presets": {
+    "big_wheels": {
+      "box": "adaptation/boxes/usid_skateboard_big_wheels.json",
+      "prompt": "the same upside-down skateboard, unchanged, with its four wheels replaced by much bigger and wider bright green wheels on the same red trucks; the deck and the trucks stay exactly the same",
+      "clip_text": "an upside-down skateboard with red trucks and big bright green wheels",
+      "mask2d": "box",
+      "mask2d_dilate": 8,
+      "take_new_outside": false,
+      "new_dilate": 1,
+      "seed": 0,
+      "qwen_mask_hint": "none"
+    }
+  }
+}

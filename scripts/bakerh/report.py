@@ -8,7 +8,7 @@ BEA-GS segmentation against the SAM3 masks (beags/metrics_<it>.json: IoU / BIoU 
 so this is agreement with the input masks, not a held-out score), Gaussians per label (labels.pt, if torch imports),
 hollow metrics of both models (hollow_metrics_<it><--hm_suffix>.json, legacy hole keys renamed as
 hollow_metrics.load_metrics), face counts of every mesh PLY (PLY header), the label renders, Seed2GS
-(output/seed2gs/<scene>/*/seed2gs.json + iou_vs_sam3.json) and ArtiFixer (output/artifixer/<scene>/<variant>:
+(output/recon/seed2gs/<scene>/*/seed2gs.json + iou_vs_sam3.json) and ArtiFixer (output/recon/artifixer/<scene>/<variant>:
 inputs.json, finished run.sh stages (markers run.sh marked 'stale' listed apart), newest ArtiFixer / ArtiFixer3D+
 frames, ArtiFixer3D gs_stats.json and PLY). --table: one line per scene instead.
 Standard library only (torch optional); a missing file prints as '-'.

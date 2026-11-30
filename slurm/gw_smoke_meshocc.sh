@@ -10,11 +10,11 @@
 #SBATCH --gres=gpu:1
 #SBATCH --mem=64G
 #SBATCH --output=logs/%x_%j.out
-# GPU smoke of beags_finetune.py --occ_source mesh on the LLFF fern smoke model (output/smoke/fern/train, iteration
+# GPU smoke of beags_finetune.py --occ_source mesh on the LLFF fern smoke model (output/smoke_tests/gw/fern/train, iteration
 # 2000, prepared by slurm/gw_smoke.sh; nothing there is deleted). Every step runs even when an earlier one fails.
-#   mesh      gw_mesh.sh on the prepared train model -> output/smoke/fern/mesh_train (tets.npz)
-#   finetune  300 its, --occ_source mesh -> output/smoke/fern/beags_meshocc (the voxel run is output/smoke/fern/beags)
-#   eval      beags_eval.py vs GT + beags_render_labels.py (8 views) -> output/smoke/fern/renders_labels_meshocc_2300
+#   mesh      gw_mesh.sh on the prepared train model -> output/smoke_tests/gw/fern/mesh_train (tets.npz)
+#   finetune  300 its, --occ_source mesh -> output/smoke_tests/gw/fern/beags_meshocc (the voxel run is output/smoke_tests/gw/fern/beags)
+#   eval      beags_eval.py vs GT + beags_render_labels.py (8 views) -> output/smoke_tests/gw/fern/renders_labels_meshocc_2300
 #             (the voxel run: renders_labels_2300)
 # Usage (from repo root): sbatch slurm/gw_smoke_meshocc.sh [steps, default all]   FT_ARGS: extra finetune flags
 set -uo pipefail
@@ -23,7 +23,7 @@ STEPS=${1:-"mesh finetune eval"}
 G=/leonardo_work/IscrC_EditGS/gabri/datasets
 MASKS=$G/nerf_llff_data_original/masks/training/sam2/fern/masks
 GT=$G/nerf_llff_data_original/masks/gt_masks/fern/masks
-F=output/smoke/fern; T=$F/train; MT=$F/mesh_train; O=$F/beags_meshocc
+F=output/smoke_tests/gw/fern; T=$F/train; MT=$F/mesh_train; O=$F/beags_meshocc
 declare -A RC
 step() { local name=$1; shift; [[ " $STEPS " == *" $name "* ]] || return 0
   echo; echo "===== $name ($(date +%T))"; local t0=$SECONDS

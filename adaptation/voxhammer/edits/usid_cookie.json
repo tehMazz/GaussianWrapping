@@ -1,0 +1,19 @@
+{
+  "_doc": "usid_cookie (360-USID, label 1, Pepperidge Farm 'Chesapeake' cookie bag) edits for adaptation/kitchen_edit.sbatch. Same fields as edits/kitchen.json. The bag fills the TRELLIS cube in z (p2-p98 z -0.43..0.47), so nothing can be added on top; the edit is appearance-only (keep_shape) on the big front panel (+x face, the right face of the conditioning view az -45 el 15). qwen_mask_hint none (2026-11-27): the grey-hint run failed fit2d (Qwen filled the whole box silhouette).",
+  "default": "red_label",
+  "source_text": "a white paper bag of chocolate chunk cookies with a cookie photo and a green band on the front",
+  "presets": {
+    "red_label": {
+      "box": "adaptation/boxes/usid_cookie_red_label.json",
+      "prompt": "the same paper bag with the same shape, its front panel printed with a new bright red label showing a large photo of ripe red strawberries and bold white text STRAWBERRY",
+      "clip_text": "a paper cookie bag with a bright red strawberry label on the front",
+      "mask2d": "box",
+      "mask2d_dilate": 8,
+      "take_new_outside": false,
+      "new_dilate": 1,
+      "seed": 0,
+      "keep_shape": true,
+      "qwen_mask_hint": "none"
+    }
+  }
+}

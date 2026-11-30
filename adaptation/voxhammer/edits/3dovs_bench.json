@@ -1,0 +1,18 @@
+{
+  "_doc": "3dovs_bench (3D-OVS bench, label 3, orange tabby kitten figurine lying on its back, one hind leg raised) edits for adaptation/kitchen_edit.sbatch. Same fields as edits/kitchen.json. A party hat was rejected: the head is at -y and its crown points along -y, where the head already touches the cube face (y min -0.5), so a hat would fall outside the TRELLIS cube; the head is also only the smeared, never-seen back of the head in the conditioning view (az -45, el 15). Instead: a small red ball on the raised hind paw, which is clearly visible at the top right of the conditioning view and has 0.2 of free space above it inside the cube. Shape edit with a margin template so the ball stays inside the box. qwen_mask_hint none (2026-11-27): the grey-hint run failed fit2d.",
+  "default": "paw_ball",
+  "source_text": "an orange and white tabby kitten figurine lying on its back with one hind leg raised",
+  "presets": {
+    "paw_ball": {
+      "box": "adaptation/boxes/3dovs_bench_paw_ball.json",
+      "prompt": "a small shiny bright red rubber ball balanced on top of the raised hind paw, the paw itself unchanged",
+      "clip_text": "an orange and white tabby kitten figurine lying on its back with a small bright red ball balanced on its raised hind paw",
+      "mask2d": "box",
+      "mask2d_dilate": 8,
+      "take_new_outside": false,
+      "new_dilate": 1,
+      "seed": 0,
+      "qwen_mask_hint": "none"
+    }
+  }
+}

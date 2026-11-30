@@ -8,5 +8,5 @@ source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 unset STAGES
 run_trajs nv3_artifixer afinputs,artifixer,trajgrid \
   "  output/$METHOD/showcase/<scene>_<AF_DIR>_grid.jpg: GW render | ArtiFixer | ArtiFixer3D render | ArtiFixer3D+" \
-  "  output/artifixer/<scene>/<AF_DIR>/<scene>/af3d/export/point_cloud.ply: the fixed 3D scene" \
+  "  output/recon/artifixer/<scene>/<AF_DIR>/<scene>/af3d/export/point_cloud.ply: the fixed 3D scene" \
   "send back: REPORT.txt + the showcase grids"
