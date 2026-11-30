@@ -51,6 +51,10 @@ MOGE_PY=${MOGE_PY:-}                                         # python with `moge
 MOGE_CKPT=${MOGE_CKPT:-}                                     # Ruicheng/moge-2-vitl-normal model.pt (no VM default)
 MOGE_MAX_WIDTH=${MOGE_MAX_WIDTH:-1008}
 MONO_PRIOR_CONFIG=${MONO_PRIOR_CONFIG:-normal}               # gaussian_wrapping/configs/mono_prior/<name>.yaml
+
+# NEED_MASKS=0 drops the SAM3 mask requirement from the check phase, for a reconstruction-only run
+# (stages/stage1a_recon.sh): mono_prior, train, export and metrics never read a mask.
+NEED_MASKS=${NEED_MASKS:-1}
 GW_EXTRACT_ARGS=${GW_EXTRACT_ARGS-"--sdf_mode ours --rasterizer ours --dtype int32 --isosurface_value 0.0 --n_binary_steps 10 --use_valid_mask --filter_large_edges --data_device cpu"}
 FT_ARGS=${FT_ARGS:-}                                        # extra beags_finetune.py args
 HM_ARGS=${HM_ARGS:-}                                        # extra hollow_metrics.py args (e.g. --floater_voxel 0.02)
@@ -100,9 +104,12 @@ seed_prompt() {  # SEED2GS_PROMPT overrides
 
 model_dir() { echo "$OUTPUT/$METHOD/$1/$2"; }               # model_dir SCENE MODE
 n_photos() {  # n_photos SCENE: photos in the scene's image dir (0 if it is not there)
+  # find -L: the image dir itself is often a symlink to a dataset elsewhere (LLFF fern, the BakerH captures),
+  # and plain find neither descends into a symlinked directory nor counts symlinked files as -type f.
   local d=$DATA/$1/$IMAGES
-  [ -d "$d" ] && find "$d" -maxdepth 1 -type f \
-      \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.JPG' \) 2>/dev/null | wc -l || echo 0
+  [ -d "$d" ] && find -L "$d" -maxdepth 1 -type f \
+      \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.tif' -o -iname '*.tiff' \) \
+      2>/dev/null | wc -l || echo 0
 }
 effective_views() {  # effective_views SCENE: training views after the MAX_TRAIN_VIEWS cap
   local n; n=$(n_photos "$1")

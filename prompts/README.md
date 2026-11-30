@@ -6,7 +6,7 @@ the exact commands, what to check, and what to send back.
 
 | file | for | what it does |
 |---|---|---|
-| `bakerh_recon_pipeline.md` | the agent on the BakerH VM | clones/pulls the repo, builds the env, works out what is missing (data, SAM3 masks, MoGe, GPU, disk), reports back and stops; then on a go-ahead runs the full training + removal + extraction pipeline and collects the 30k and 33k models |
+| `bakerh_recon_pipeline.md` | the agent on the BakerH VM | clones/pulls the repo, builds the env, works out what is missing (data, SAM3 masks, MoGe, GPU, disk), reports back and stops; then on a go-ahead runs **reconstruction alone** (`stage1a_recon.sh`, no masks needed) and, when asked, the full removal + extraction pipeline, collecting the 30k and 33k models |
 
 Conventions these prompts follow, worth keeping in any new one:
 

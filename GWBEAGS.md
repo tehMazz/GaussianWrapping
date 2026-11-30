@@ -112,6 +112,11 @@ The prior needs a Python with the `moge` package (`MOGE_PY`) and the `Ruicheng/m
 (`MOGE_CKPT`, 1.3 GB); the repo venv has neither, and without them the phase records what is missing and the
 scene trains without the prior.
 
+**Reconstruction on its own, no BEA-GS**: `bash scripts/bakerh/stages/stage1a_recon.sh` runs only
+`check, mono_prior, train, export, metrics` — the GW 30k model with the full recipe and none of the segmentation,
+labelling or extraction. It sets `NEED_MASKS=0`, so the SAM3 masks are not required. The model goes where the
+full pipeline expects it, so continuing with `stage2_segment.sh` or `stage13_pipeline.sh` reuses the training.
+
 **Training + removal + extraction in one command**: `bash scripts/bakerh/stages/stage13_pipeline.sh` runs the 13
 default phases (stages 1-3 together) and keeps BOTH models — the 30k GW model in `<scene>/train` (+ `export/`) and
 the 33k BEA-GS model in `<scene>/beags` (+ `export_beags/label_{0,1}.ply`). `beags_finetune.py` writes a new model

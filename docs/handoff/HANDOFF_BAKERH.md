@@ -70,8 +70,9 @@ logs in `output/bakerh_logs/<stamp>_stage<N>/{REPORT.txt,CHECK.txt}`.
 | script | phases | what to look at |
 |---|---|---|
 | `stage0_setup.sh` | setup.sh + check | `SETUP OK` |
-| **`stage13_pipeline.sh`** | **all 12: stages 1-3 in one command** | **both models on disk: 30k + 33k** |
-| `stage1_train.sh` | check, masks, train, export, metrics | 30k test PSNR |
+| **`stage1a_recon.sh`** | **check, mono_prior, train, export, metrics — reconstruction only, NO BEA-GS, no masks needed** | **30k test PSNR, test renders** |
+| **`stage13_pipeline.sh`** | **all 13: stages 1-3 in one command** | **both models on disk: 30k + 33k** |
+| `stage1_train.sh` | check, masks, mono_prior, train, export, metrics | 30k test PSNR |
 | `stage2_segment.sh` | prepare, finetune, labels | IoU vs SAM3 at 30k / 33k |
 | `stage2b_seed2gs.sh` (opt.) | seed2gs (needs `SAM3_PYTHON`) | Seed2GS mask IoU vs SAM3 |
 | `stage3_extract.sh` | export_beags, renders, showcase, metrics, hollow | `showcase/<scene>_grid_all.jpg` |
@@ -81,6 +82,13 @@ logs in `output/bakerh_logs/<stamp>_stage<N>/{REPORT.txt,CHECK.txt}`.
 | `stage6_artifixer.sh` | afinputs, artifixer (all stages) | inpainted frames, `af3d/export/point_cloud.ply` |
 | `stage7_variant.sh` | stages 1-3 with `VARIANT=conf` or `gridfix` | own `METHOD`, compare with the baseline |
 
+- **Reconstruction on its own** (added 2026-11-30): `bash scripts/bakerh/stages/stage1a_recon.sh` runs only
+  `check, mono_prior, train, export, metrics` — the GW 30k model with the full recipe, and nothing of BEA-GS.
+  It sets `NEED_MASKS=0`, so the SAM3 masks are **not** required; use it to judge the reconstruction before
+  spending time on segmentation and removal. The model lands where the full pipeline expects it
+  (`output/<METHOD>/<scene>/train`), so `stage2_segment.sh` or `stage13_pipeline.sh` afterwards reuses the
+  training instead of redoing it. One trap: a finished phase is skipped, so if this run trained **without** the
+  MoGe prior and you later want it, pass `FORCE=1` or give this run its own `METHOD=<name>`.
 - **The recipe changed on 2026-11-30.** Three things, all in `scripts/bakerh/common.sh`:
   1. `--bilagrid_identity_weight 10` is now in `GW_TRAIN_ARGS`. The VM was missing the v2 finding (section 7.1 of
      `HANDOFF.md`, up to +10.4 dB on 3D-OVS): without it the training loss sees the grid-graded render while

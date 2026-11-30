@@ -91,8 +91,9 @@ for s in $SCENES; do
 done
 ```
 
-**SAM3 masks** (the segmentation input — the pipeline cannot label anything without them).
-Expected at `$SAM_MASKS/<scene>/{full,0_400,400_800}/masks_npy`, default
+**SAM3 masks** (the segmentation input). Needed for BEA-GS, i.e. for Phase B2 — **not** for the
+reconstruction-only run in B1, which sets `NEED_MASKS=0`. So if the masks are missing, say so but do not treat
+it as a blocker for B1. Expected at `$SAM_MASKS/<scene>/{full,0_400,400_800}/masks_npy`, default
 `$FBK/FlashSplat/sam3_single_object_anchor_tracking`; override with `SAM_MASKS=<dir>`.
 
 ```bash
@@ -140,25 +141,44 @@ scenes ready:   <list>              (images + sparse + masks all present)
 scenes blocked: <list + what each is missing>
 MoGe:        ready (MOGE_PY=..., MOGE_CKPT=...) | missing: <what>
 GPU:         <name, free memory>     disk: <free>
-I plan to run: <the exact command from Phase B>
+I plan to run: SCENES="<one scene>" bash scripts/bakerh/stages/stage1a_recon.sh
 ```
 
 Then wait for me to say go. Do not start training in Phase A.
 
 ## Phase B — run it (only after I say go)
 
-### B1. The pipeline, one command
+### B1. Reconstruction first, on its own
+
+```bash
+SCENES="TA_BLUE_MOTOR" bash scripts/bakerh/stages/stage1a_recon.sh      # detached; --fg to stay in the terminal
+```
+
+This is the step to run first and the one I will usually ask for. It does `check, mono_prior, train, export,
+metrics` — the GW 30k model with the full recipe and **nothing of BEA-GS**: no masks, no labels, no finetune,
+no extraction. It sets `NEED_MASKS=0`, so missing SAM3 masks do not stop it.
+
+Run one scene, send me the report, and wait. What I want to see:
+
+- `output/bakerh_logs/latest/REPORT.txt` — the `test views train 30000` PSNR / SSIM / LPIPS line
+- the test renders, `output/<METHOD>/<scene>/train/test/ours_30000/renders/` next to `gt/`
+- `output/<METHOD>/<scene>/train/train_views.json` if the 100-view cap applied — include its
+  `coverage_in_scene_radii`
+- whether `REPORT.txt` says **"WITHOUT the MoGe prior"**. If it does, the run did not follow the recipe; tell me
+  before going further.
+
+Then the remaining scenes: `bash scripts/bakerh/stages/stage1a_recon.sh` (no `SCENES`) does all of them.
+
+### B2. BEA-GS and extraction — only when I ask, and only with the masks present
 
 ```bash
 bash scripts/bakerh/stages/stage13_pipeline.sh          # detached, survives logout
 ```
 
-That runs, per scene: masks → MoGe prior (if wanted) → GW 30k → export → BEA-GS labels → 33k finetune →
-label metrics → per-label PLYs → label renders → showcase grid → test metrics → hollow metrics.
-Add `--fg` to keep it in the terminal. One scene only: `SCENES="TA_BLUE_MOTOR" bash .../stage13_pipeline.sh`.
-Finished phases are skipped, so re-running continues where it stopped.
-
-**Start with one scene.** Run `TA_BLUE_MOTOR` end to end, send me the report, and only then do the rest.
+Per scene: masks → MoGe prior (if wanted) → GW 30k → export → BEA-GS labels → 33k finetune → label metrics →
+per-label PLYs → label renders → showcase grid → test metrics → hollow metrics. It **reuses** the training from
+B1 rather than redoing it, because a finished phase is skipped. One scene only:
+`SCENES="TA_BLUE_MOTOR" bash .../stage13_pipeline.sh`.
 
 The recipe, which you must not change without asking me:
 
@@ -173,7 +193,7 @@ The recipe, which you must not change without asking me:
 - images always on the CPU (`--data_device cpu`). Never pass `--data_device cuda`: Compressor has 923 photos at
   1600 px and they do not fit on the GPU next to the model.
 
-### B2. Check both models landed
+### B3. Check both models landed
 
 ```bash
 python scripts/bakerh/collect_models.py
@@ -193,15 +213,26 @@ To hand them over:
 python scripts/bakerh/collect_models.py --copy /workspace/deliver --hardlink
 ```
 
-### B3. What to send me
+### B4. What to send me
+
+After **every** run, B1 included:
 
 1. `output/bakerh_logs/latest/REPORT.txt` — the whole file. It has the per-phase status, durations, peak GPU
-   memory, the PSNR/SSIM/LPIPS at both iterations, the IoU/BIoU against the SAM3 masks, Gaussians per label,
-   the hollow metrics, and the tail of any failed phase.
-2. `output/<METHOD>/showcase/<scene>_grid_all.jpg` for each scene — **the renders are the result**, not the
+   memory, the test-view PSNR/SSIM/LPIPS, and the tail of any failed phase. After B2 it also has the IoU/BIoU
+   against the SAM3 masks, Gaussians per label and the hollow metrics.
+2. `<model>/train_views.json` for any scene where the 100-view cap applied.
+3. Whether `REPORT.txt` contains **"WITHOUT the MoGe prior"**.
+
+After B1 (reconstruction only), additionally:
+
+4. the test renders, `output/<METHOD>/<scene>/train/test/ours_30000/renders/` next to `gt/` — a few views are
+   enough; I want to see the reconstruction, not only its PSNR.
+
+After B2 and B3, additionally:
+
+5. `output/<METHOD>/showcase/<scene>_grid_all.jpg` for each scene — **the renders are the result**, not the
    PLYs: photo | full render | label 0 alone (the scene after removal) | label 1 alone (the object).
-3. `output/<METHOD>/MODELS.txt` from B2.
-4. `<model>/train_views.json` for any scene where the 100-view cap kicked in.
+6. `output/<METHOD>/MODELS.txt` from B3.
 
 ## Rules
 

@@ -149,9 +149,13 @@ gsplat_py() {  # a Python that imports gsplat: GS_RENDER_PY, else the given ones
 }
 
 phase_check() {
-  local missing=() f
-  for f in "$PY" "$DATA/$S/$IMAGES" "$DATA/$S/sparse" "$MASK_SRC" "$ROOT/gaussian_wrapping/lpipsPyTorch/weights/v0.1/vgg.pth" \
-           "$ROOT/gaussian_wrapping/lpipsPyTorch/weights/vgg16-397923af.pth"; do
+  # NEED_MASKS=0 (reconstruction only, no BEA-GS) drops the SAM3 mask requirement: nothing in the
+  # mono_prior / train / export / metrics phases reads a mask.
+  local missing=() f need=("$PY" "$DATA/$S/$IMAGES" "$DATA/$S/sparse" \
+      "$ROOT/gaussian_wrapping/lpipsPyTorch/weights/v0.1/vgg.pth" \
+      "$ROOT/gaussian_wrapping/lpipsPyTorch/weights/vgg16-397923af.pth")
+  [ "${NEED_MASKS:-1}" = 0 ] || need+=("$MASK_SRC")
+  for f in "${need[@]}"; do
     [ -e "$f" ] || missing+=("$f")
   done
   if [ ${#missing[@]} -gt 0 ]; then
@@ -159,7 +163,10 @@ phase_check() {
     echo "(venv / LPIPS weights: run scripts/bakerh/setup.sh; masks: $SAM_MASKS/$S/{full,0_400}/masks_npy)"
     return 1
   fi
-  js "photos: $(ls "$DATA/$S/$IMAGES" | wc -l) in $DATA/$S/$IMAGES; masks: $MASK_SRC ($(ls "$MASK_SRC" | grep -c '\.npy$') .npy)"
+  local mask_note="not needed (NEED_MASKS=0, reconstruction only)"
+  [ "${NEED_MASKS:-1}" = 0 ] || mask_note="$MASK_SRC ($(ls "$MASK_SRC" | grep -c '\.npy$') .npy)"
+  js "photos: $(ls "$DATA/$S/$IMAGES" | wc -l) in $DATA/$S/$IMAGES; masks: $mask_note"
+  js "views: $(n_photos "$S") photos$([ "$MAX_TRAIN_VIEWS" -gt 0 ] && [ "$(n_photos "$S")" -gt "$MAX_TRAIN_VIEWS" ] && echo ", training views capped at $MAX_TRAIN_VIEWS by $VIEW_SELECT" || echo ", no view cap"); MoGe prior: $(moge_wanted "$S" && echo "wanted ($MOGE)" || echo "no ($MOGE)")"
   js "gsplat (export check, ArtiFixer renders): $(gsplat_py || true)"
 }
 
@@ -222,7 +229,7 @@ phase_train() {
   "$PY" gaussian_wrapping/train.py -s "$DATA/$S" -m "$M" --images "$IMAGES" --eval --iterations "$ITER" \
       --test_iterations "$ITER" --save_iterations "$ITER" $GW_TRAIN_ARGS "${extra[@]}"
   [ -f "$ply" ] || { echo "train.py wrote no $ply"; return 1; }
-  js "GW $ITER ($eff/$n views$(moge_wanted "$S" && [ -d "$prior/depth" ] && echo ', MoGe prior' || true)): $(tr -d '\n ' < "$M/gs_stats.json")"
+  js "GW $ITER (cap $eff of $n photos$(moge_wanted "$S" && [ -d "$prior/depth" ] && echo ', MoGe prior' || true); train.py logs the exact train/test split): $(tr -d '\n ' < "$M/gs_stats.json")"
 }
 
 phase_export() {
@@ -587,4 +594,9 @@ for p in "${phase_list[@]}"; do
 done
 note "DONE  phases=$PHASES$([ ! -f "$LOGS/SOFT_FAILED" ] || echo "   soft failures: $(sed 's/ log=.*//; s/phase=//' "$LOGS/SOFT_FAILED" | tr '\n' ' ')")"
 echo
-echo "BEA-GS model: $B   renders: $BASE/renders_labels_$FT_ITER   mesh + hole: $MESH   ArtiFixer: $AFO"
+if [ "${NEED_MASKS:-1}" = 0 ]; then
+  echo "GW model: $M   stock PLY: $BASE/export   test renders: $M/test/ours_$ITER"
+  echo "(reconstruction only; BEA-GS needs the SAM3 masks: stages/stage2_segment.sh or stage13_pipeline.sh)"
+else
+  echo "BEA-GS model: $B   renders: $BASE/renders_labels_$FT_ITER   mesh + hole: $MESH   ArtiFixer: $AFO"
+fi
