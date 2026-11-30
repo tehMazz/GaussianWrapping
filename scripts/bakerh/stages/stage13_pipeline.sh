@@ -26,7 +26,7 @@
 # Estimate per scene at 1600 px: train 1-2 h (longer for Compressor's 923 photos), segmentation 15-30 min,
 # extraction 15-30 min. All 7 scenes: expect most of a day.
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
-run_stage 13_pipeline check,masks,train,export,prepare,finetune,labels,export_beags,renders,showcase,metrics,hollow \
+run_stage 13_pipeline check,masks,mono_prior,train,export,prepare,finetune,labels,export_beags,renders,showcase,metrics,hollow \
   "  BOTH models, per scene under output/$METHOD/<scene>/:" \
   "    iteration $ITER   train/point_cloud/iteration_$ITER/{point_cloud.ply,labels.pt}  + export/point_cloud.ply" \
   "    iteration $FT_ITER   beags/point_cloud/iteration_$FT_ITER/{point_cloud.ply,labels.pt} + export_beags/label_{0,$LABEL}.ply" \

@@ -13,7 +13,7 @@ import os
 import random
 import json
 from utils.system_utils import searchForMaxIteration
-from scene.dataset_readers import sceneLoadTypeCallbacks
+from scene.dataset_readers import sceneLoadTypeCallbacks, getNerfppNorm
 from scene.gaussian_model import GaussianModel
 from arguments import ModelParams
 from utils.camera_utils import cameraList_from_camInfos, camera_to_JSON
@@ -47,6 +47,25 @@ class Scene:
             scene_info = sceneLoadTypeCallbacks["Blender"](args.source_path, args.white_background, args.eval)
         else:
             assert False, "Could not recognize scene type!"
+
+        # Optional training-view subset (--max_train_views N, --view_select fps|stride). Only the training views are
+        # touched; the test set stays whole so the numbers remain comparable with a full run. nerf_normalization is
+        # recomputed from the kept views, because cameras_extent below drives the densification thresholds.
+        n_max = int(getattr(args, "max_train_views", 0) or 0)
+        if n_max > 0 and scene_info.train_cameras and len(scene_info.train_cameras) > n_max:
+            from utils.view_select import select_views
+            kept, sel = select_views(scene_info.train_cameras, n_max,
+                                     mode=getattr(args, "view_select", "fps"),
+                                     dir_weight=float(getattr(args, "view_dir_weight", 0.3)))
+            cov = sel.get("coverage_in_scene_radii", {})
+            print(f"[views] {sel['kept']}/{sel['total']} training views by {sel['mode']}; "
+                  f"every dropped view within {cov.get('nearest_kept_camera_max', 0):.3f} scene radii of a kept one "
+                  f"(median {cov.get('nearest_kept_camera_median', 0):.3f}); test views untouched")
+            scene_info = scene_info._replace(train_cameras=kept,
+                                             nerf_normalization=getNerfppNorm(kept))
+            os.makedirs(self.model_path, exist_ok=True)
+            with open(os.path.join(self.model_path, "train_views.json"), 'w') as file:
+                json.dump(sel, file, indent=1)
 
         if not self.loaded_iter:
             with open(scene_info.ply_path, 'rb') as src_file, open(os.path.join(self.model_path, "input.ply") , 'wb') as dest_file:

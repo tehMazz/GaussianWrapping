@@ -81,6 +81,23 @@ logs in `output/bakerh_logs/<stamp>_stage<N>/{REPORT.txt,CHECK.txt}`.
 | `stage6_artifixer.sh` | afinputs, artifixer (all stages) | inpainted frames, `af3d/export/point_cloud.ply` |
 | `stage7_variant.sh` | stages 1-3 with `VARIANT=conf` or `gridfix` | own `METHOD`, compare with the baseline |
 
+- **The recipe changed on 2026-11-30.** Three things, all in `scripts/bakerh/common.sh`:
+  1. `--bilagrid_identity_weight 10` is now in `GW_TRAIN_ARGS`. The VM was missing the v2 finding (section 7.1 of
+     `HANDOFF.md`, up to +10.4 dB on 3D-OVS): without it the training loss sees the grid-graded render while
+     eval, export and the finetune see the raw one, and the two drift apart. **A model trained on the VM before
+     this date is not comparable with one trained after** — retrain rather than mixing them.
+  2. `MAX_TRAIN_VIEWS=100` with `VIEW_SELECT=fps`. A capture larger than 100 photos is capped at 100 training
+     views chosen by farthest-point sampling over the camera poses, so they cover the capture instead of being
+     100 in a row. Compressor drops from 923 to 100. Scenes with 100 or fewer photos are unaffected, test views
+     are never subsampled, and the chosen list plus a coverage figure lands in `<model>/train_views.json`.
+  3. The MoGe-2 monocular depth + normal prior, through a new **soft** `mono_prior` phase before `train`, gated
+     by `MOGE=auto|on|off` and `MOGE_MAX_VIEWS=100`. `auto` runs the prior when the training-view count after the
+     cap is at most `MOGE_MAX_VIEWS`, which with the cap at 100 means every scene; set `MOGE_MAX_VIEWS=99` for
+     only the captures that are small to begin with. It needs a Python with the `moge` package (`MOGE_PY`) and
+     the `Ruicheng/moge-2-vitl-normal` checkpoint (`MOGE_CKPT`, 1.3 GB) — **the repo venv has neither**, so set
+     both before the run. Being soft, a missing MoGe does not kill a ten-hour training: the phase records what
+     is missing, `train` prints a warning and the scene trains without the prior. Check `REPORT.txt` for
+     "WITHOUT the MoGe prior" before trusting a run.
 - **The whole training + removal + extraction pipeline in one command** (added 2026-11-30):
   `bash scripts/bakerh/stages/stage13_pipeline.sh` = stages 1, 2 and 3 back to back, the 12 default phases of
   `run_scene.sh`. Use this instead of running the three stages by hand when you do not need to inspect each one.

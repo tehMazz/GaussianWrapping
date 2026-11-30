@@ -71,13 +71,13 @@ BM=$BASE/beags_meshocc                     # BEA-GS finetune against that mesh
 MASK_SRC=$(mask_src "$S" || echo "<no masks_npy under $SAM_MASKS/$S>")
 # default: GW (bilateral grid + hollowing) -> BEA-GS -> extraction / background renders; FULL=1 adds the mesh and
 # ArtiFixer phases (artifixer only on ARTIFIXER_SCENES)
-DEFAULT_PHASES=check,masks,train,export,prepare,finetune,labels,export_beags,renders,showcase,metrics,hollow
+DEFAULT_PHASES=check,masks,mono_prior,train,export,prepare,finetune,labels,export_beags,renders,showcase,metrics,hollow
 if [ -n "${FULL:-}" ]; then
   DEFAULT_PHASES+=,mesh,afinputs
   [[ " $ARTIFIXER_SCENES " != *" $S "* ]] || DEFAULT_PHASES+=,artifixer
 fi
 PHASES=${PHASES:-$DEFAULT_PHASES,summary}
-SOFT_PHASES=" mesh seed2gs holes "                 # a failure is recorded and the scene goes on
+SOFT_PHASES=" mesh seed2gs holes mono_prior "                 # a failure is recorded and the scene goes on
 
 STAMP=$(date +%Y%m%d_%H%M%S)
 LOGS=${BAKERH_RUN_DIR:+$BAKERH_RUN_DIR/$S}
@@ -171,14 +171,58 @@ phase_masks() {
   touch "$MASKS/.done"
 }
 
+phase_mono_prior() {
+  # MoGe-2 depth + normal prior per training photo, for scenes whose (capped) training view count is small.
+  # Soft phase: if the MoGe env or checkpoint is missing it says so and the scene trains without the prior.
+  local n eff out=$(moge_dir "$S")
+  n=$(n_photos "$S"); eff=$(effective_views "$S")
+  if ! moge_wanted "$S"; then
+    js "mono prior: skipped (MOGE=$MOGE, $n photos, $eff training views, threshold $MOGE_MAX_VIEWS)"
+    echo "not wanted for this scene"; return
+  fi
+  if done_or_force "$out/stats.json"; then
+    js "mono prior: found $out ($(ls "$out/depth" 2>/dev/null | wc -l) views)"
+    echo "found $out"; return
+  fi
+  if [ -z "$MOGE_PY" ] || [ ! -x "$MOGE_PY" ]; then
+    js "mono prior: MISSING MOGE_PY (a python with the \`moge\` package); $n photos would have used the prior"
+    echo "MOGE_PY is not set or not executable: '$MOGE_PY'"
+    echo "the repo venv has no 'moge' package. Install MoGe in its own venv and set MOGE_PY (and MOGE_CKPT)."
+    return 1
+  fi
+  local ck=(); [ -z "$MOGE_CKPT" ] || ck=(--ckpt "$MOGE_CKPT")
+  "$MOGE_PY" gaussian_wrapping/mono_prior_prepare.py -s "$DATA/$S" -i "$IMAGES" \
+      --max_width "$MOGE_MAX_WIDTH" --out "$out" "${ck[@]}"
+  [ -f "$out/stats.json" ] || { echo "mono_prior_prepare.py wrote no $out/stats.json"; return 1; }
+  js "mono prior ($n photos, $eff training views): $out, $(ls "$out/depth" | wc -l) views, $(pyjson "$out/stats.json" "'median rel depth error ' + str(round(d['summary']['median_rel_error'], 4)) if 'summary' in d and 'median_rel_error' in d.get('summary', {}) else 'stats.json written'")"
+}
+
 phase_train() {
-  local ply=$M/point_cloud/iteration_$ITER/point_cloud.ply
+  local ply=$M/point_cloud/iteration_$ITER/point_cloud.ply extra=() n eff prior
   if done_or_force "$ply"; then echo "found $ply"; return; fi
+  n=$(n_photos "$S"); eff=$(effective_views "$S")
+  # cap the capture at MAX_TRAIN_VIEWS photos, chosen by farthest-point sampling over the camera poses
+  if [ "$MAX_TRAIN_VIEWS" -gt 0 ] && [ "$n" -gt "$MAX_TRAIN_VIEWS" ]; then
+    extra+=(--max_train_views "$MAX_TRAIN_VIEWS" --view_select "$VIEW_SELECT")
+    echo "capping $n photos to $MAX_TRAIN_VIEWS training views ($VIEW_SELECT); see $M/train_views.json"
+  fi
+  # MoGe prior, when this scene wants it and the mono_prior phase produced it
+  prior=$(moge_dir "$S")
+  if moge_wanted "$S"; then
+    if [ -d "$prior/depth" ]; then
+      extra+=(--mono_prior_dir "$prior" --mono_prior_config "$MONO_PRIOR_CONFIG")
+      echo "using the MoGe prior from $prior (config $MONO_PRIOR_CONFIG)"
+    else
+      echo "WARNING: this scene wants the MoGe prior ($n photos, $eff training views) but $prior/depth does not"
+      echo "         exist, so it trains WITHOUT it. Run the mono_prior phase first (needs MOGE_PY)."
+      js "train: WITHOUT the MoGe prior although it was wanted ($n photos, $eff training views)"
+    fi
+  fi
   # shellcheck disable=SC2086
   "$PY" gaussian_wrapping/train.py -s "$DATA/$S" -m "$M" --images "$IMAGES" --eval --iterations "$ITER" \
-      --test_iterations "$ITER" --save_iterations "$ITER" $GW_TRAIN_ARGS
+      --test_iterations "$ITER" --save_iterations "$ITER" $GW_TRAIN_ARGS "${extra[@]}"
   [ -f "$ply" ] || { echo "train.py wrote no $ply"; return 1; }
-  js "GW $ITER: $(tr -d '\n ' < "$M/gs_stats.json")"
+  js "GW $ITER ($eff/$n views$(moge_wanted "$S" && [ -d "$prior/depth" ] && echo ', MoGe prior' || true)): $(tr -d '\n ' < "$M/gs_stats.json")"
 }
 
 phase_export() {

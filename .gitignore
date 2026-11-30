@@ -247,6 +247,7 @@ nvdiffrast
 # (later rules win, so these negations must stay at the end of the file)
 !/*.md
 !docs/**/*.md
+!prompts/**/*.md
 !slurm/steps/*.sh
 !adaptation/**/*.sh
 !adaptation/**/*.md

@@ -102,7 +102,17 @@ renders -> showcase (`output/gw_beags_dw0.1/showcase/<scene>_grid_all.jpg`: phot
 metrics -> hollow metrics; `FULL=1` adds mesh + hole -> ArtiFixer inputs -> ArtiFixer. Handoff for the VM: `docs/handoff/HANDOFF_BAKERH.md`. Send back `output/bakerh_logs/latest/REPORT.txt`. Outputs: `output/gw_beags_dw0.1/<scene>/
 {masks,train,export,beags,mesh}`, `output/recon/artifixer/<scene>/normal`. Knobs in `scripts/bakerh/common.sh`.
 
-**Training + removal + extraction in one command**: `bash scripts/bakerh/stages/stage13_pipeline.sh` runs the 12
+**The VM recipe, since 2026-11-30** (`scripts/bakerh/common.sh`): `--bilagrid_identity_weight 10` is now part of
+`GW_TRAIN_ARGS` — the VM was missing the v2 finding, so a model trained before that date is not comparable with
+one trained after. Added with it: `MAX_TRAIN_VIEWS=100` (`VIEW_SELECT=fps`), which caps a capture at 100 training
+views chosen for coverage, and the MoGe-2 prior through a new soft `mono_prior` phase, gated by
+`MOGE=auto|on|off` with `MOGE_MAX_VIEWS=100` (auto = run it when the training-view count after the cap is at most
+that, i.e. in practice every scene; set `MOGE_MAX_VIEWS=99` to limit it to captures that are small to begin with).
+The prior needs a Python with the `moge` package (`MOGE_PY`) and the `Ruicheng/moge-2-vitl-normal` checkpoint
+(`MOGE_CKPT`, 1.3 GB); the repo venv has neither, and without them the phase records what is missing and the
+scene trains without the prior.
+
+**Training + removal + extraction in one command**: `bash scripts/bakerh/stages/stage13_pipeline.sh` runs the 13
 default phases (stages 1-3 together) and keeps BOTH models — the 30k GW model in `<scene>/train` (+ `export/`) and
 the 33k BEA-GS model in `<scene>/beags` (+ `export_beags/label_{0,1}.ply`). `beags_finetune.py` writes a new model
 dir, so nothing overwrites the 30k. Finished phases are skipped, so a rerun continues where it stopped.
@@ -125,6 +135,8 @@ self-contained tree to copy off the VM.
 | `--ignore_masks <dir>` | | `<image_name>.png/.npy`, nonzero pixels left out of the photometric loss |
 | `--hollow` | off | (`--opacity_decay`, CoMe's decay, is a separate knob, default 0 = off) `hollow.schedule.HollowSchedule` from `--hollow_from` 20000: free-space prior (`--lambda_fs` 1e-3, ray-carved grid every 5000), opacity entropy from 25000, unseen prune every 2000 (`--seen_tau` 1 px), see-through carving every 5000, final prune (unseen, see-through, opacity < 0.05) before the last save |
 | `--labels <labels.pt>` | | per-Gaussian labels, carried through densification and pruning (needs a `--start_checkpoint` with the same count) |
+| `--max_train_views <N>` | 0 = all | cap the capture at N training views, for captures far larger than training needs (BakerH Compressor: 923 photos at 1600 px). Test views are never subsampled, so the numbers stay comparable. The chosen list, with a coverage figure, goes to `<model>/train_views.json` |
+| `--view_select` | `fps` | how those N are picked. `fps` = farthest-point sampling on the camera pose (centre in units of the scene radius, plus the viewing direction weighted by `--view_dir_weight` 0.3), so each new view is the one furthest from everything chosen so far. `stride` = every k-th photo, a baseline that follows the capture order and so under-covers a capture that lingers in one place. Measured on LLFF fern, 8 of 17 views: worst dropped-view gap 0.347 scene radii with `fps` against 0.461 with `stride` |
 | `--lpips_images <file>`, `--lambda_lpips` | , 0.1 | ArtiFixer3D distillation: listed frames get 0.1 LPIPS(vgg) only (no grid, no confidence, no variance), photos keep the normal loss |
 
 Every run writes `<model>/gs_stats.json`: Gaussians, filtered-opacity shares < 0.05 / < 0.1, median, mean opacity

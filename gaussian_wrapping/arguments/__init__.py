@@ -63,6 +63,11 @@ class ModelParams(ParamGroup):
         self.llff = 8
         self.kernel_size = 0.0  # Added
         self.use_unbounded_opacity = False
+        # Training-view subset for captures with far more photos than training needs (Compressor: 923 at 1600 px).
+        # 0 = use every training view. Test views are never subsampled, so metrics stay comparable.
+        self.max_train_views = 0
+        self.view_select = "fps"        # fps = farthest-point sampling on camera pose; stride = every k-th view
+        self.view_dir_weight = 0.3      # weight of the viewing direction next to the centre in the FPS feature
         super().__init__(parser, "Loading Parameters", sentinel)
 
     def extract(self, args):

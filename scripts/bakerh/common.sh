@@ -24,8 +24,33 @@ PY=${PY:-$ROOT/.venv/bin/python}                            # GW + BEA-GS venv (
 ITER=${ITER:-30000}
 FT_ITER=${FT_ITER:-33000}                                   # ITER + beags_finetune --ft_iterations (3000)
 # GW's "ours" recipe (gaussian_wrapping/scripts/train_and_extract_gw_ours.py) without exposure compensation, plus
-# the bilateral grid and the hollowing stage (= slurm/common.sh GW_TRAIN_ARGS + ROBUST_ARGS + HOLLOW_ARGS)
-GW_TRAIN_ARGS=${GW_TRAIN_ARGS-"--rasterizer ours --feature_dc_lr 0.0013 --feature_rest_lr 0.00011 --data_device cpu --N_max_gaussians 6000000 --no-exposure_compensation --appearance bilagrid --hollow"}
+# the bilateral grid and the hollowing stage (= slurm/common.sh GW_TRAIN_ARGS + ROBUST_ARGS + HOLLOW_ARGS).
+# --bilagrid_identity_weight 10: each view's grid is pulled toward "no correction", so it corrects only what the
+# photos need and the RAW render (eval, export, finetune) does not drift. This is the v2 finding adopted on
+# Leonardo (docs/handoff/HANDOFF.md 7.1, worth up to +10.4 dB on 3D-OVS); the VM recipe was missing it until
+# 2026-11-30, so a model trained before that date is not comparable with one trained after.
+GW_TRAIN_ARGS=${GW_TRAIN_ARGS-"--rasterizer ours --feature_dc_lr 0.0013 --feature_rest_lr 0.00011 --data_device cpu --N_max_gaussians 6000000 --no-exposure_compensation --appearance bilagrid --bilagrid_identity_weight 10 --hollow"}
+
+# ---- training views: cap the capture at MAX_TRAIN_VIEWS photos, chosen to cover the scene ----------------------
+# A BakerH capture can be far larger than training needs (Compressor: 923 photos at 1600 px). 100 views picked by
+# farthest-point sampling on the camera pose cover the scene about as well and train in a fraction of the time.
+# 0 = use every photo. Test views are never subsampled, so the numbers stay comparable.
+MAX_TRAIN_VIEWS=${MAX_TRAIN_VIEWS:-100}
+VIEW_SELECT=${VIEW_SELECT:-fps}                              # fps (coverage) | stride (every k-th photo)
+
+# ---- MoGe-2 monocular depth + normal prior -------------------------------------------------------------------
+# MOGE=auto|on|off. auto = run the prior when the EFFECTIVE training view count (after the cap above) is at most
+# MOGE_MAX_VIEWS, i.e. whenever views are few enough that COLMAP geometry alone is thin. With MAX_TRAIN_VIEWS=100
+# and MOGE_MAX_VIEWS=100 that means every scene; set MOGE_MAX_VIEWS=99 to limit it to captures that are genuinely
+# small to begin with, or MOGE=off to skip it.
+# Needs a Python with the `moge` package and the MoGe-2 checkpoint; the repo venv does NOT have `moge`, so set
+# MOGE_PY (and MOGE_CKPT) or the mono_prior phase reports what is missing and the scene trains without the prior.
+MOGE=${MOGE:-auto}
+MOGE_MAX_VIEWS=${MOGE_MAX_VIEWS:-100}
+MOGE_PY=${MOGE_PY:-}                                         # python with `moge` (no VM default)
+MOGE_CKPT=${MOGE_CKPT:-}                                     # Ruicheng/moge-2-vitl-normal model.pt (no VM default)
+MOGE_MAX_WIDTH=${MOGE_MAX_WIDTH:-1008}
+MONO_PRIOR_CONFIG=${MONO_PRIOR_CONFIG:-normal}               # gaussian_wrapping/configs/mono_prior/<name>.yaml
 GW_EXTRACT_ARGS=${GW_EXTRACT_ARGS-"--sdf_mode ours --rasterizer ours --dtype int32 --isosurface_value 0.0 --n_binary_steps 10 --use_valid_mask --filter_large_edges --data_device cpu"}
 FT_ARGS=${FT_ARGS:-}                                        # extra beags_finetune.py args
 HM_ARGS=${HM_ARGS:-}                                        # extra hollow_metrics.py args (e.g. --floater_voxel 0.02)
@@ -74,6 +99,24 @@ seed_prompt() {  # SEED2GS_PROMPT overrides
 }
 
 model_dir() { echo "$OUTPUT/$METHOD/$1/$2"; }               # model_dir SCENE MODE
+n_photos() {  # n_photos SCENE: photos in the scene's image dir (0 if it is not there)
+  local d=$DATA/$1/$IMAGES
+  [ -d "$d" ] && find "$d" -maxdepth 1 -type f \
+      \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.JPG' \) 2>/dev/null | wc -l || echo 0
+}
+effective_views() {  # effective_views SCENE: training views after the MAX_TRAIN_VIEWS cap
+  local n; n=$(n_photos "$1")
+  if [ "$MAX_TRAIN_VIEWS" -gt 0 ] && [ "$n" -gt "$MAX_TRAIN_VIEWS" ]; then echo "$MAX_TRAIN_VIEWS"; else echo "$n"; fi
+}
+moge_dir() { echo "$OUTPUT/$METHOD/$1/mono_prior/moge2"; }  # moge_dir SCENE
+moge_wanted() {  # moge_wanted SCENE: should this scene get the MoGe prior?
+  case $MOGE in
+    on) return 0 ;;
+    off) return 1 ;;
+    auto) [ "$(effective_views "$1")" -le "$MOGE_MAX_VIEWS" ] ;;
+    *) echo "MOGE must be auto, on or off (not '$MOGE')" >&2; return 1 ;;
+  esac
+}
 mask_src() {  # SAM3 masks of scene $1: full capture, else an available 400-frame chunk
   local d
   for d in "$SAM_MASKS/$1/full/masks_npy" "$SAM_MASKS/$1/0_400/masks_npy" "$SAM_MASKS/$1/400_800/masks_npy"; do
