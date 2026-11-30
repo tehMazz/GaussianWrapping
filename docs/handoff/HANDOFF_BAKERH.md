@@ -70,6 +70,7 @@ logs in `output/bakerh_logs/<stamp>_stage<N>/{REPORT.txt,CHECK.txt}`.
 | script | phases | what to look at |
 |---|---|---|
 | `stage0_setup.sh` | setup.sh + check | `SETUP OK` |
+| **`stage13_pipeline.sh`** | **all 12: stages 1-3 in one command** | **both models on disk: 30k + 33k** |
 | `stage1_train.sh` | check, masks, train, export, metrics | 30k test PSNR |
 | `stage2_segment.sh` | prepare, finetune, labels | IoU vs SAM3 at 30k / 33k |
 | `stage2b_seed2gs.sh` (opt.) | seed2gs (needs `SAM3_PYTHON`) | Seed2GS mask IoU vs SAM3 |
@@ -80,6 +81,23 @@ logs in `output/bakerh_logs/<stamp>_stage<N>/{REPORT.txt,CHECK.txt}`.
 | `stage6_artifixer.sh` | afinputs, artifixer (all stages) | inpainted frames, `af3d/export/point_cloud.ply` |
 | `stage7_variant.sh` | stages 1-3 with `VARIANT=conf` or `gridfix` | own `METHOD`, compare with the baseline |
 
+- **The whole training + removal + extraction pipeline in one command** (added 2026-11-30):
+  `bash scripts/bakerh/stages/stage13_pipeline.sh` = stages 1, 2 and 3 back to back, the 12 default phases of
+  `run_scene.sh`. Use this instead of running the three stages by hand when you do not need to inspect each one.
+  **Both models are kept**, per scene under `output/<METHOD>/<scene>/`:
+  - iteration 30000 — `train/point_cloud/iteration_30000/{point_cloud.ply,labels.pt}` and `export/point_cloud.ply`
+    (stock INRIA 3DGS PLY, 3D filter baked in)
+  - iteration 33000 — `beags/point_cloud/iteration_33000/{point_cloud.ply,labels.pt}` and
+    `export_beags/{point_cloud,label_0,label_1}.ply` (`label_0` = the scene after removal, `label_1` = the object)
+
+  `beags_finetune.py` writes a new model dir, so the 33k never overwrites the 30k.
+  Afterwards, check both are actually on disk and collect them to copy off the VM:
+  ```
+  python scripts/bakerh/collect_models.py                              # per-scene table + output/<METHOD>/MODELS.txt
+  python scripts/bakerh/collect_models.py --copy /workspace/deliver --hardlink
+  ```
+  It lists every expected 30k and 33k artifact with its size, names anything required that is missing, and exits
+  non-zero in that case, so it works as a gate at the end of a run.
 - `VARIANT=conf|gridfix` works on every stage: `METHOD=gw_<variant>_beags_dw0.1`, ArtiFixer dir `<AF_VARIANT>_<variant>`.
   `conf` = `train.py --confidence` (the stage-5 confidence hole needs it); `gridfix` = `GRIDFIX_ARGS` (identity + mean
   pulls 10, grid off after 25000, `--lambda_raw 0.2`: my choice of values, untested at 30k).

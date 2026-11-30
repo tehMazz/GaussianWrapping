@@ -17,8 +17,11 @@ git submodule update --init gaussian_wrapping/eval/TNTUniScanEvals   # mesh extr
 ```
 LPIPS weights (`gaussian_wrapping/lpipsPyTorch/weights`, used by the training report, `--lpips_images` and
 `metrics.py`) are links to the original GW checkout `/leonardo_work/IscrC_EditGS/repos/GaussianWrapping`.
-`.gitignore` ignores `*.sh` and `*.md` but re-includes `slurm/*.sh`, `scripts/bakerh/*.sh`, `GWBEAGS.md`, `docs/handoff/HANDOFF.md`,
-`CLAUDE.md` and `logs/.gitkeep` (the SLURM scripts write `logs/%x_%j.out`, so `logs/` must exist before `sbatch`).
+`.gitignore` ignores `*.sh` and `*.md` and then re-includes, at the end of the file, every root `.md`, every
+`docs/**/*.md`, `slurm/*.sh`, `slurm/steps/*.sh`, `scripts/bakerh/*.sh`, `scripts/bakerh/stages/*.sh`,
+`adaptation/**/*.{sh,md}` and `logs/.gitkeep` (the SLURM scripts write `logs/%x_%j.out`, so `logs/` must exist
+before `sbatch`). Those negations must stay last: a later rule wins. Never committed: `*.so.stock`,
+`docs/*/page/`, `docs/*/figs/`, `adaptation/*/third_party/`, `adaptation/*/logs/` and the Pixal3D cache symlink.
 
 ## Pipeline
 ```bash
@@ -98,6 +101,14 @@ SAM3 masks -> GW 30k (bilateral grid + hollowing) -> export -> prepare -> finetu
 renders -> showcase (`output/gw_beags_dw0.1/showcase/<scene>_grid_all.jpg`: photo | full | label_0 | label_1) -> test
 metrics -> hollow metrics; `FULL=1` adds mesh + hole -> ArtiFixer inputs -> ArtiFixer. Handoff for the VM: `docs/handoff/HANDOFF_BAKERH.md`. Send back `output/bakerh_logs/latest/REPORT.txt`. Outputs: `output/gw_beags_dw0.1/<scene>/
 {masks,train,export,beags,mesh}`, `output/recon/artifixer/<scene>/normal`. Knobs in `scripts/bakerh/common.sh`.
+
+**Training + removal + extraction in one command**: `bash scripts/bakerh/stages/stage13_pipeline.sh` runs the 12
+default phases (stages 1-3 together) and keeps BOTH models — the 30k GW model in `<scene>/train` (+ `export/`) and
+the 33k BEA-GS model in `<scene>/beags` (+ `export_beags/label_{0,1}.ply`). `beags_finetune.py` writes a new model
+dir, so nothing overwrites the 30k. Finished phases are skipped, so a rerun continues where it stopped.
+Then `python scripts/bakerh/collect_models.py` checks every expected 30k and 33k artifact per scene, writes
+`output/<METHOD>/MODELS.{txt,json}` and exits non-zero if one is missing; `--copy <dir> [--hardlink]` assembles a
+self-contained tree to copy off the VM.
 
 ## train.py flags (all off by default)
 | flag | default | effect |
