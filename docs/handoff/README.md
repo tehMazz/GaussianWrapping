@@ -19,5 +19,6 @@ Start with `HANDOFF.md`, then `../../GWBEAGS.md` for setup, scripts and flags.
 | `HANDOFF_SCENE_INPAINT.md` | Scene inpainting after removal, the video-diffusion pipeline | frozen as `gwsi`, 17/17 scored |
 | `HANDOFF_VSE.md` | Global scene editing with a video model | best arm is GSI round 3b |
 | `HANDOFF_INSERTION.md` | Inserting an object into another scene and harmonizing it | 4 pairs done |
+| `HANDOFF_RELIGHT.md` | RL study: relight insertion scenes with a video model and refit the Gaussians (object to scene, and whole scene) | study done 2026-12-09; final object match = DOT3D + colour-only fit (section 9, `scripts/dot3d_match.sh`), ready for the BakerH VM |
 
 Plans and design notes live next door in `../vse/`, `../scene_inpaint/` and `../insertion/`.

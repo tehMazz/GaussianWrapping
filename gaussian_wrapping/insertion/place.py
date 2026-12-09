@@ -2,6 +2,9 @@
 
     python gaussian_wrapping/insertion/place.py --target mip360_bonsai --asset carton --scale_json <_scale/scale.json>
         --out output/editing/insertion/<pair>/place          (numpy only: runs on the login node)
+    # a scene or an object outside the Leonardo registry (BakerH VM): JSON files instead of names, and a manual scale
+    python gaussian_wrapping/insertion/place.py --target <scene.json> --asset <object.json> --scale 1.0 --out <dir>
+        scene.json  = metric_scale.scene_json's format, object.json = objects.asset's format
 
 Steps (all in the target's COLMAP frame):
  1. up prior = mean camera up; scene focus L = point closest to all optical axes.
@@ -28,7 +31,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from insertion import common as C  # noqa: E402
-from insertion.metric_scale import scene_paths  # noqa: E402
+from insertion.metric_scale import scene_name, scene_paths  # noqa: E402
 from insertion.objects import asset  # noqa: E402
 
 
@@ -209,6 +212,7 @@ def main(a):
     os.makedirs(a.out, exist_ok=True)
     A = asset(a.asset)
     ply_t, cams_t, _ = scene_paths(a.target)
+    tname = scene_name(a.target)   # a.target is a gw_beags_final scene name or a scene JSON file
     cams = C.load_cams(cams_t)
     gt = C.read_gs_ply(ply_t)
     op_t = C.sigmoid(gt["opacity"][:, 0])
@@ -233,9 +237,9 @@ def main(a):
         scale_src = "manual"
     else:
         sc = json.load(open(a.scale_json))
-        s = sc[A["src_scene"]]["m_per_unit"] / sc[a.target]["m_per_unit"]
+        s = sc[A["src_scene"]]["m_per_unit"] / sc[tname]["m_per_unit"]
         scale_src = f"metric: {A['src_scene']} {sc[A['src_scene']]['m_per_unit']:.4f} m/u, " \
-                    f"{a.target} {sc[a.target]['m_per_unit']:.4f} m/u"
+                    f"{tname} {sc[tname]['m_per_unit']:.4f} m/u"
     s *= a.scale_mult
     height_src = z_top - z_bot
     height_t = s * height_src
@@ -243,7 +247,7 @@ def main(a):
     C.log(f"asset {a.asset}: height {height_src:.4f} src units -> {height_t:.4f} target units (s={s:.4f}, {scale_src})")
     m_per_unit_t = None
     if a.scale is None:
-        m_per_unit_t = sc[a.target]["m_per_unit"]
+        m_per_unit_t = sc[tname]["m_per_unit"]
         C.log(f"  metric height {height_t * m_per_unit_t:.3f} m")
 
     # ---- scene focus, up, opaque surface points
@@ -252,7 +256,7 @@ def main(a):
     cam_d = np.median([np.linalg.norm(C.cam_centre(c) - L) for c in cams])
     rng = np.random.default_rng(0)
     if a.surface == "mesh":
-        MP, MN = mesh_samples(a.target, centre=L, radius=a.radius_mult * cam_d, up=up)
+        MP, MN = mesh_samples(tname, centre=L, radius=a.radius_mult * cam_d, up=up)
     else:
         MP, MN = gaussian_samples(gt, L, a.radius_mult * cam_d, up)
     near = np.ones(len(MP), bool)
@@ -485,7 +489,7 @@ def main(a):
         elev = float(np.degrees(np.median(np.arcsin(np.clip((rel_c @ n) / np.linalg.norm(rel_c, axis=1), -1, 1)))))
     else:
         rad, elev = float(cam_d), 20.0
-    res = {"target": a.target, "asset": a.asset, "src_scene": A["src_scene"], "noun": A["noun"], "target_ply": ply_t,
+    res = {"target": tname, "asset": a.asset, "asset_name": A["name"], "src_scene": A["src_scene"], "noun": A["noun"], "target_ply": ply_t,
            "similarity": {"R": Rtot, "s": s, "t": t, "convention": "x_target = s * R @ x_source + t"},
            "scale_source": scale_src, "height_target_units": height_t,
            "height_m": (height_t * m_per_unit_t) if m_per_unit_t else None,

@@ -200,3 +200,33 @@ Pixal3D's, `export.json`, `fit_check.jpg`). LSRM's output mesh is in its input w
 ~0.97). `lsrm_complete.py check --ply <GW ply>` projects the observed Gaussians of k through the written cameras (kitchen
 k1: >= 99.8 % inside the masks in every view, all within radius 0.5). Job: `sbatch slurm/gw_lsrm.sh` (`SCENE`, `K`,
 `PREP`, `OUT`, `CONDS`, default all three inputs; debug QoS) -> `output/completion/complete_lsrm/<scene>/k<k>/gen[_<cond>]`.
+
+## DOT3D object match (RL-A1c)
+
+Final recipe for matching an inserted object to its scene's light (`docs/handoff/HANDOFF_RELIGHT.md` section 9):
+DOT3D relights the object in every orbit frame, then a colour-only 3D fit. One command for all of it:
+
+```bash
+PLACE=<placement folder> OUT=<results folder> bash scripts/dot3d_match.sh [check clip dot3d fit renders]
+```
+
+| Where | Command |
+|---|---|
+| Leonardo (GPU job) | `RUNFILE=slurm/steps/rl_dot3d.sh PAIR=kitchen` (or `PLACE=... OUT=...`) through `slurm/ins_run.sh` |
+| BakerH VM, once | `bash scripts/bakerh/dot3d_setup.sh` (builds `.venv-dot3d`, checks `checkpoints/dot3d`) |
+| BakerH VM, per insertion | `PLACE=<placement folder> bash scripts/bakerh/dot3d_match.sh` (background; `--fg` for foreground) |
+
+- Input: a placement folder of `insertion/place.py` (`composite.ply`, `object_placed.ply`, `placement.json`).
+  Outside the Leonardo registry give the scene and the object as JSON files:
+  `place.py --target <scene.json> --asset <object.json> --scale <number> --out <dir>`.
+  `objects.py frame --ply <object-only.ply> --cams <opencv_cameras.json> --out <object.json> --name <name>` writes
+  the object JSON.
+- Output in `OUT`: `clip_orbit/`, `dot3d/` (`sheet.jpg`), `a1c/` (`composite_fit.ply`, `fit_replay.mp4`,
+  `targets.jpg`, `fit.json`), `compare_a1c/` (`grid.jpg`, `orbit.mp4`), `DOT3D_MATCH_REPORT.txt`.
+- A stage is skipped when its result is newer than what it was made from; `FORCE=1` redoes every requested stage.
+  The report ends with `DOT3D MATCH OK`, `DOT3D SMOKE OK`, `DOT3D MATCH PARTIAL: ...` or `DOT3D MATCH FAIL: <stage>`.
+- Knobs: `LIMIT=8` (smoke: DOT3D on 8 frames, no fit), `COLOUR_ONLY=0` (also train geometry inside a small limit,
+  folder `a1/`), `ITERS`, `SHADOW_RADIUS`, `EXTRA_VARIANTS`, `PY`, `DPY`, `DOT3D_DIR`, `FFMPEG`.
+- Weights: one folder, 32 GB. Leonardo `/leonardo_work/IscrC_EditGS/weights/dot3d`; OneDrive
+  `leonardo_ckpts/weights/dot3d` (uploaded by `slurm/dot3d_upload.sh`, with `CHECKSUMS.sha256`). Research use only.
+- `rl_fit.py --colour_only 1` trains only colour; it stops with an error if any position, size or opacity changed.

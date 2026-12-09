@@ -13,5 +13,5 @@ Read `docs/handoff/HANDOFF.md` first (goal, decisions, results, open problems, n
   see `output/README.md`), never nested inside a model dir. In slurm scripts `METHOD` includes the group (`recon/gw_beags`).
 - Show results as renders (`beags_render_labels.py`: >= 5 views, label 0 and label 1 alone), not only PLYs.
 - Images are always loaded on the CPU (`--data_device cpu`, now the `ModelParams` default); never `cuda`.
-- BakerH VM run: `docs/handoff/HANDOFF_BAKERH.md`. Object editing with VoxHammer: `docs/handoff/HANDOFF_VOXHAMMER.md`. Global scene editing with a video model (VSE): `docs/handoff/HANDOFF_VSE.md`. Inpainting after object removal (G5): `docs/handoff/HANDOFF_INPAINT.md`. BakerH VM scripts follow ArtiFixer's `scripts/bakerh/run_all.sh` REPORT.txt pattern.
+- BakerH VM run: `docs/handoff/HANDOFF_BAKERH.md`. Object editing with VoxHammer: `docs/handoff/HANDOFF_VOXHAMMER.md`. Global scene editing with a video model (VSE): `docs/handoff/HANDOFF_VSE.md`. Inpainting after object removal (G5): `docs/handoff/HANDOFF_INPAINT.md`. Relighting insertion scenes with a video model (RL) and the DOT3D object match: `docs/handoff/HANDOFF_RELIGHT.md`. BakerH VM scripts follow ArtiFixer's `scripts/bakerh/run_all.sh` REPORT.txt pattern.
 - Commit or push only when asked.

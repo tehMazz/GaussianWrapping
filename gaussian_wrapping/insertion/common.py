@@ -283,7 +283,16 @@ def titled_grid(rows, titles, path, width=360, row_titles=None, quality=90):
     return path
 
 
-FFMPEG = "/leonardo_scratch/fast/IscrC_EditGS/envs/aurafusion_official/bin/ffmpeg"
+FFMPEG = os.environ.get("FFMPEG", "/leonardo_scratch/fast/IscrC_EditGS/envs/aurafusion_official/bin/ffmpeg")
+if not os.path.exists(FFMPEG):  # another machine (BakerH VM): the ffmpeg on the PATH, else imageio-ffmpeg's
+    import shutil
+    FFMPEG = shutil.which("ffmpeg") or FFMPEG
+    if not os.path.exists(FFMPEG):
+        try:
+            import imageio_ffmpeg
+            FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
+        except Exception:  # noqa: BLE001  (write_video then fails with the path in its message)
+            pass
 
 
 def write_video(frames_u8, path, fps=24):

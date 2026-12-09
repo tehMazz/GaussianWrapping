@@ -1,6 +1,9 @@
 """INS asset registry + check renders of the candidate objects (the handoff marks their quality UNVERIFIED).
 
     python gaussian_wrapping/insertion/objects.py check --out output/editing/insertion/_assets   (GW env, GPU)
+    # an object outside the registry: write its object JSON (place.py --asset <that file>); numpy only
+    python gaussian_wrapping/insertion/objects.py frame --ply <object-only.ply> --cams <opencv_cameras.json>
+        --out <object.json> [--name valve] [--src_scene NAME] [--noun "red valve"]
 Each object: completed object-only PLY in its source scene's COLMAP frame + its frame (object.json: centre, R with
 R[:,2] = up, scale). Writes per object a titled grid of 8 orbit views (SH as stored, and SH0 only) + stats.json.
 """
@@ -30,10 +33,23 @@ ASSETS = {
 
 
 def asset(name):
-    a = dict(ASSETS[name])
-    a["ply"] = os.path.join(O, a["ply"])
-    a["frame"] = os.path.join(O, a["frame"])
-    fr = json.load(open(a["frame"]))
+    """An object of the registry above, or (any other dataset or machine) the path of a JSON file:
+    {"name": short name of the object, "ply": object-only Gaussian PLY in its source scene's frame,
+     "src_scene": name, "noun": words for the object, "centre": [x, y, z], "R": 3x3 with R[:, 2] = the object's
+     up, "scale": its size in source units}
+    where "frame": <object.json of completion_prepare.py> may replace centre / R / scale. The returned dict always
+    has "name" (the registry key, or the JSON's name, default: the PLY's file name)."""
+    if name.endswith(".json") and os.path.isfile(name):
+        a = json.load(open(name))
+        fr = json.load(open(a["frame"])) if a.get("frame") else a
+        a.setdefault("name", os.path.splitext(os.path.basename(a["ply"]))[0])
+        a.setdefault("src_scene", a["name"])
+        a.setdefault("noun", "object")
+    else:
+        a = dict(ASSETS[name], name=name)
+        a["ply"] = os.path.join(O, a["ply"])
+        a["frame"] = os.path.join(O, a["frame"])
+        fr = json.load(open(a["frame"]))
     a["centre"] = np.array(fr["centre"], np.float64)
     a["R"] = np.array(fr["R"], np.float64)
     a["scale"] = float(fr["scale"])
@@ -109,9 +125,46 @@ def cmd_sh_test(a):
     C.log("sh test", P["asset"], [(round(x["psnr_rotated_sh"], 1), round(x["psnr_sh0"], 1)) for x in stats])
 
 
+def object_frame(xyz, opacity, up):
+    """-> {"centre", "R", "scale"} of an object from its Gaussians: centre = middle of the 1-99 % box of the opaque
+    ones, R[:, 2] = up (the other two axes are any pair that completes a right-handed frame), scale = 2.3 x the
+    99 % distance from the centre (a little more than the object's diameter, as completion_prepare.py's)."""
+    solid = opacity > 0.5
+    pts = xyz[solid if solid.sum() >= 10 else np.ones(len(xyz), bool)].astype(np.float64)
+    lo, hi = np.percentile(pts, 1, 0), np.percentile(pts, 99, 0)
+    centre = (lo + hi) / 2
+    up = C.unit(np.asarray(up, np.float64))
+    e1 = np.cross(up, np.eye(3)[int(np.argmin(np.abs(up)))])
+    e1 = C.unit(e1)
+    e2 = np.cross(up, e1)
+    radius = float(np.percentile(np.linalg.norm(pts - centre, axis=1), 99))
+    return {"centre": centre.tolist(), "R": np.stack([e1, e2, up], 1).tolist(), "scale": 2.3 * radius}
+
+
+def cmd_frame(a):
+    """Write the object JSON of an object-only PLY (numpy only, any env): its frame from the Gaussians, its up from
+    the mean camera up of the scene it was cut from."""
+    g = C.read_gs_ply(a.ply)
+    cams = C.load_cams(a.cams)
+    up = C.unit(np.mean([-np.linalg.inv(c["w2c"])[:3, 1] for c in cams], 0))   # OpenCV y points down
+    fr = object_frame(g["xyz"], C.sigmoid(g["opacity"][:, 0]), up)
+    fr.update(name=a.name or os.path.splitext(os.path.basename(a.ply))[0], ply=os.path.abspath(a.ply),
+              src_scene=a.src_scene, noun=a.noun)
+    C.json_dump(fr, a.out)
+    C.log(f"object JSON {a.out}: {C.gs_len(g)} Gaussians, centre {np.round(fr['centre'], 3).tolist()}, "
+          f"up {np.round(up, 3).tolist()}, scale {fr['scale']:.3f}")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     sp = ap.add_subparsers(dest="cmd", required=True)
+    f = sp.add_parser("frame", help="object JSON for place.py --asset, from an object-only PLY")
+    f.add_argument("--ply", required=True)
+    f.add_argument("--cams", required=True, help="opencv_cameras.json of the scene the object was cut from")
+    f.add_argument("--out", required=True)
+    f.add_argument("--name", default="", help="short name of the object, used in folder names (default: the PLY's file name)")
+    f.add_argument("--src_scene", default="object")
+    f.add_argument("--noun", default="object", help="two or three words that name the object")
     p = sp.add_parser("check")
     p.add_argument("--out", required=True)
     p.add_argument("--names", nargs="+", default=list(ASSETS))
@@ -119,4 +172,4 @@ if __name__ == "__main__":
     q.add_argument("--place", required=True)
     q.add_argument("--out", required=True)
     a = ap.parse_args()
-    {"check": cmd_check, "sh_test": cmd_sh_test}[a.cmd](a)
+    {"check": cmd_check, "sh_test": cmd_sh_test, "frame": cmd_frame}[a.cmd](a)

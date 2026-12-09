@@ -23,8 +23,29 @@ from insertion import common as C  # noqa: E402
 O = os.path.join(C.REPO, "output")
 
 
+def scene_json(scene):
+    """None for a gw_beags_final scene name; the dict of a scene given as a JSON file (any other dataset or machine):
+    {"name": scene name, "ply": full-scene exported Gaussian PLY, "cams": opencv_cameras.json
+     (colmap_to_opencv_json.py writes one), optional "src": image root}."""
+    if scene.endswith(".json") and os.path.isfile(scene):
+        s = json.load(open(scene))
+        s.setdefault("name", os.path.splitext(os.path.basename(scene))[0])
+        s.setdefault("src", os.path.dirname(s["cams"]))
+        return s
+    return None
+
+
+def scene_name(scene):
+    s = scene_json(scene)
+    return s["name"] if s else scene
+
+
 def scene_paths(scene):
-    """(full-scene exported PLY, opencv cameras json, image root) of a gw_beags_final scene."""
+    """(full-scene exported PLY, opencv cameras json, image root) of a gw_beags_final scene, or of a scene JSON file
+    (scene_json)."""
+    s = scene_json(scene)
+    if s:
+        return s["ply"], s["cams"], s["src"]
     ply = os.path.join(O, "recon/gw_beags_final", scene, "export_beags/point_cloud.ply")
     cfg = open(os.path.join(O, "recon/gw_beags_final", scene, "beags/cfg_args")).read()
     src = cfg.split("source_path='")[1].split("'")[0]
@@ -60,7 +81,7 @@ def cmd_prep(a):
         fov = np.degrees(2 * np.arctan(Wp / (2 * cr["fx"])))
         items.append({"image": img, "out": os.path.join(a.out, f"moge_{c['name']}.npy"), "fov_x_deg": float(fov)})
     C.json_dump({"kind": "moge", "version": 1, "items": items, "done": os.path.join(a.out, "moge_done.json")}, os.path.join(a.out, "moge_request.json"))
-    C.json_dump({"scene": a.scene, "ply": ply, "cams": cams_path, "views": [cams[i]["name"] for i in idx]},
+    C.json_dump({"scene": scene_name(a.scene), "ply": ply, "cams": cams_path, "views": [cams[i]["name"] for i in idx]},
                 os.path.join(a.out, "prep.json"))
     C.log("prep", a.scene, len(items), "views")
     del m

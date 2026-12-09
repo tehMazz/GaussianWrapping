@@ -19,6 +19,8 @@ editing/
   vace/                    VACE video-model outputs (smoke = the kitchen key path)
   voxhammer/  omni3dedit/  editsplat/  final_edit_pick/
 completion/                hidden-side completion arms: complete (prep), complete_{gs,invert,lsrm,mesh,union,voxhammer}, complete_compare
+relighting/
+  insertion/<target>/<asset>/   RL study: relit clips and refits of the insertion pairs (docs/handoff/HANDOFF_RELIGHT.md)
 figures/                   compare/ (+compare_smoke), recap_page/
 smoke_tests/               gw (was smoke), gw_gsa (was smoke_gsa), gw_v2 (was smoke_v2)
 ```
