@@ -466,7 +466,7 @@ tokenizers from FLUX.1-Fill-dev, 9.5 GB, with `SOURCE.md`), `CHECKSUMS.sha256`.
 
 - Leonardo: `/leonardo_work/IscrC_EditGS/weights/dot3d` (`flux_parts/` are links into the Hugging Face cache).
 - OneDrive: `leonardo_ckpts/weights/dot3d`, uploaded and verified by `slurm/dot3d_upload.sh` (serial partition,
-  no GPU; job 66791468).
+  no GPU; job 66791468). The link and the file list are in `docs/ONEDRIVE_CHECKPOINTS.md`.
 - Licence: research use only (Inria licence in the folder; `flux_parts/` under the FLUX.1 [dev] non-commercial
   licence). Do not share the folder outside the project.
 
@@ -477,7 +477,8 @@ tokenizers from FLUX.1-Fill-dev, 9.5 GB, with `SOURCE.md`), `CHECKSUMS.sha256`.
    their end). If the pull refuses because of them:
    `git stash push GLOSSARY.md GWBEAGS.md && git pull && git stash pop`. Checked on Leonardo against the VM edits
    recorded on 2026-12-04 (`docs/WORKTREE_PATCH.diff`): the pop merges cleanly and keeps both sides.
-2. Copy OneDrive `leonardo_ckpts/weights/dot3d` (with its sub-folders) to `<repo>/checkpoints/dot3d`.
+2. Copy OneDrive `leonardo_ckpts/weights/dot3d` (with its sub-folders) to `<repo>/checkpoints/dot3d`. The link is in
+   `docs/ONEDRIVE_CHECKPOINTS.md`.
 3. `bash scripts/bakerh/dot3d_setup.sh` (add `VERIFY=1` once, to check the download). It builds `.venv-dot3d`
    (Python 3.11, torch 2.5.1 with CUDA 12.1, diffusers 0.39.0, transformers 4.57.6, and `imageio-ffmpeg`, whose
    ffmpeg has H.264: the VM has no system ffmpeg) and must end with `SETUP OK`. GPU memory:

@@ -10,8 +10,8 @@
 #   3. files  the weights folder $DOT3D_DIR (default <repo>/checkpoints/dot3d) holds everything; VERIFY=1 also
 #             checks every file against CHECKSUMS.sha256 (about 3 minutes for 32 GB)
 #   4. import the env sees the GPU and DOT3D's own pipeline file loads in it
-# The weights are on OneDrive: leonardo_ckpts/weights/dot3d (32 GB). Copy that folder, with its sub-folders, to
-# $DOT3D_DIR. Research use only (Inria licence in the folder; flux_parts/ is under the FLUX.1 [dev] licence).
+# The weights are on OneDrive: leonardo_ckpts/weights/dot3d (32 GB; link in docs/ONEDRIVE_CHECKPOINTS.md). Copy that
+# folder, with its sub-folders, to $DOT3D_DIR. Research use only (Inria licence in the folder; flux_parts/ is under the FLUX.1 [dev] licence).
 # Writes output/bakerh_logs/dot3d_setup/SETUP_REPORT.txt; its last line is SETUP OK or SETUP FAIL: <steps>.
 set -uo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -53,7 +53,7 @@ files() {
   while read -r _ f; do
     [ -s "$DOT3D_DIR/$f" ] || { echo "missing or empty: $DOT3D_DIR/$f"; rc=1; }
   done < <(cat "$DOT3D_DIR/CHECKSUMS.sha256" 2> /dev/null)
-  [ $rc = 0 ] || { echo "copy OneDrive leonardo_ckpts/weights/dot3d to $DOT3D_DIR (or set DOT3D_DIR)"; return 1; }
+  [ $rc = 0 ] || { echo "copy OneDrive leonardo_ckpts/weights/dot3d to $DOT3D_DIR (or set DOT3D_DIR); link: docs/ONEDRIVE_CHECKPOINTS.md"; return 1; }
   [ "$VERIFY" = 1 ] || { echo "all files present (VERIFY=1 also checks their sha256)"; return 0; }
   (cd "$DOT3D_DIR" && sha256sum --quiet -c CHECKSUMS.sha256)
 }
